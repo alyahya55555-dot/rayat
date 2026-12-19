@@ -5,8 +5,10 @@ Audio, CC0 1.0
   (https://kenney.nl/assets/rpg-audio), Sci-fi Sounds
   (https://kenney.nl/assets/sci-fi-sounds), Digital Audio
   (https://kenney.nl/assets/digital-audio).
-- (ملاحظة 2026-11-10: كان هنا سطر عن مقطع موسيقي "Battle Theme A". لا يوجد أي ملف منه في المستودع،
-  ولا تُستعمل أي موسيقى في المنصة. أُبقيت هذه الملاحظة للتوضيح فقط.)
+- (ملاحظة 2026-12-19: كان هنا سطر عن مقطع موسيقي "Battle Theme A". مقطع منه بقي في المستودع باسم boss.mp3
+  وكانت تستعمله «ميدان بناء»، خلافًا لملاحظة 2026-11-10 التي قالت إنه غير موجود. حُذف الملف، وصارت مواضعه
+  مؤثرات حقيقية من حزم Kenney أدناه: الصدارة impact وcoin، وانتهاء الوقت door-close وwood-hit، وبداية الفقرة door-open وstep.
+  لا تُستعمل أي موسيقى في المنصة.)
 
 Kenney Starter Kits (MIT, © 2025 Kenney) — https://github.com/KenneyNL/Starter-Kit-City-Builder و Starter-Kit-3D-Platformer:
 hammer-a..d (placement)، debris (removal-a)، nature (ambience، أول 45 ثانية)، break.
@@ -40,8 +42,8 @@ https://creativecommons.org/licenses/by-sa/3.0/ — © Wildfire Games, http://ww
 
 مراجعة 2026-11-10 (رايات):
 - الحصر الكامل: node test/rayat.sfx.audit.js (المدة، المستوى، مؤشر النغمية، وأين تُستعمل كل عينة).
-- العينات القديمة بلا اسم أصلي موثّق (hit, land, step, coin, impact, kill, big_kill, boss, break): من حِزم Kenney (CC0) المذكورة أعلى الملف،
+- العينات القديمة بلا اسم أصلي موثّق (hit, land, step, coin, impact, kill, big_kill, break): من حِزم Kenney (CC0) المذكورة أعلى الملف،
   ولم يُسجَّل اسم الملف الأصلي لكل واحدة حين أضيفت.
-- غير مضمّنة في ملف رايات المبني (لا تُستعمل): boss (نغمتان متناوبتان تشبهان الجرس)، big_kill (دويّ منخفض طويل)، fire.
+- غير مضمّنة في ملف رايات المبني (لا تُستعمل): big_kill (دويّ منخفض طويل)، fire.
   أُخرجت big_kill من صوت التتويج، وأزيلت الدقّات المنتظمة منه كي لا تشبه الطبول.
 - المراجعة هنا برمجية (طيف ومدة ومستوى) لا سمعية: لم يُستمع إلى العينات بأذن بشرية في هذه المراجعة.

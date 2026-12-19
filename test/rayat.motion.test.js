@@ -1,7 +1,7 @@
 // اختبار الحركة والكاميرا بقياس فعلي داخل المشهد ثلاثي الأبعاد (زمن حتمي):
 // سرعة السفينة والجيش ثابتة بلا قفزات، الكاميرا تُبقي السفينة في الإطار، رحلة قصيرة وطويلة، الإيقاف والاستئناف،
 // تحديث الحالة أثناء الحركة لا يسرّع، الإنهاء الفوري عند العودة من تبويب مخفي، ووضع الاستكشاف اليدوي لا يتصارع مع المتابعة.
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PORT = 8950 + Math.floor(Math.random() * 40);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript' };

@@ -1,6 +1,6 @@
 // تشغيل حقيقي في متصفح: لوحة المشرف + شاشة العرض + جوالان، عبر القناة المحلية، مع متسابقين تجريبيين.
 // يلتقط صورًا لكل مرحلة ويتحقق من غياب الأخطاء. الاستعمال: node test/rayat.e2e.js [دقائق-افتراضية]
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'e2e'); fs.mkdirSync(OUT, { recursive: true });
 const PORT = 8240 + Math.floor(Math.random() * 30);

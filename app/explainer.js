@@ -1,6 +1,6 @@
 // تسجيل فيديو الشرح (≈ دقيقتان) إطارًا إطارًا بزمن حتمي، ثم مزج الأصوات الحقيقية المرخّصة نفسها التي تستعملها المنصة
 // الاستعمال: node app/explainer.js   → app/out/explainer.mp4   (SIZE=1920x1080 اختياريًا)
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'out'), FR = path.join(OUT, 'xframes'), FPS = 30;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2' };

@@ -1,5 +1,5 @@
 // فحص آلي لكل المشاهد على عدة خرائط و2/4/6 فرق: تصادم الجنود بالمباني والأشجار، وأخطاء الصفحة، ومدة كل مشهد (بلا رسم)
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png', '.mp3': 'audio/mpeg' };

@@ -1,6 +1,6 @@
 // فحص الزحمة في الجوال ولوحة المشرف على مقاسات كثيرة وفي كل مرحلة: لا تمرير أفقي، لا نص يفيض، لا نص فوق نص
 // الاستعمال: node test/rayat.uiaudit.js
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'uiaudit'); fs.mkdirSync(OUT, { recursive: true });
 const PORT = 8520 + Math.floor(Math.random() * 40);

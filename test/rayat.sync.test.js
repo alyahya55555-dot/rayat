@@ -1,6 +1,6 @@
 // التزامن بين أجهزة مستقلة عبر مسار البث الخارجي الحقيقي (MQTT) — القناة المحلية معطّلة تمامًا، وكل جهاز في سياق متصفح مستقل.
 // خادما بث محليان (aedes) يقومان مقام الخوادم العامة. يغطي: الانضمام، السؤال والإجابة، الكشف، الأوامر، الاستباق المتزامن، الإيقاف، انقطاع الخادم وعودته، إعادة تحميل المتسابق والمشرف، إشارة شاشة العرض.
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PORT = 8800 + Math.floor(Math.random() * 50), BP = [9311 + Math.floor(Math.random() * 40), 9361 + Math.floor(Math.random() * 40)];
 http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0].split('#')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(d); }); }).listen(PORT);

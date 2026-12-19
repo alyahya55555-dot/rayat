@@ -1,6 +1,6 @@
 // لقطات المشاهد الجديدة: إنزال بحري، حصار القلعة، نهب، حصاد، رسول التحالف، نقض الحلف، بناء السور بالسقالات
 // الاستعمال: node app/dev-scenes.js [naval,siege,loot,harvest,ally,betray,walls,occupySea]
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'out', 'scenes'); fs.mkdirSync(OUT, { recursive: true });
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript' };

@@ -1,7 +1,7 @@
 // فحص الزحمة والوضوح: شاشة العرض (داخل لوحة المشرف «اعرض الخريطة هنا») والجوال ولوحة المشرف، على مقاسات كثيرة ومراحل كثيرة.
 // يفحص آليًا: خروج عن الشاشة، تراكب الكتل، فيض النص داخل البطاقات، تراكب أسماء الخريطة مع بعضها ومع البطاقات.
 // الاستعمال: node test/rayat.layout.js [عدد الفرق=6] [shots=1]
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'layout'); fs.mkdirSync(OUT, { recursive: true });
 const NT = +process.argv[2] || 6, SHOTS = process.argv[3] !== '0';

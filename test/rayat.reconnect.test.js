@@ -1,7 +1,7 @@
 // انقطاع النت والعودة (طلب المستخدم 11 نوفمبر 20:38): المشرف والمتسابقون وشاشة العرض، عبر مسار البث الخارجي الحقيقي (خادما بث محليان)،
 // وكل جهاز في سياق متصفح مستقل. يغطي: القائد ينقطع أثناء الأوامر فيخلفه عضو متصل، والقائد يعود فيستعيد مكانه، ومتسابق جديد ينضم وسط المسابقة،
 // وفريق كامل ينقطع فلا ينتظره الباقون، وشاشة العرض تُعاد فتعود لما كانت عليه، والمشرف ينقطع نته فتتوقف المسابقة ثم تستأنف وحدها.
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), PORT = 8850 + Math.floor(Math.random() * 40), BP = [9411 + Math.floor(Math.random() * 40), 9461 + Math.floor(Math.random() * 40)];
 http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0].split('#')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(d); }); }).listen(PORT);

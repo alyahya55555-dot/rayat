@@ -1,5 +1,5 @@
 // اختبار واجهات فعلي في المتصفح لإصلاحات 10 نوفمبر: نموذج الانضمام، رسالة الإجابة، الإيقاف المؤقت، تنبيه الكلفة، إعادة التحميل
-const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const { chromium } = require('../testenv/pw.js');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PORT = 8700 + Math.floor(Math.random() * 50);
 http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0].split('#')[0])); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(d); }); }).listen(PORT);

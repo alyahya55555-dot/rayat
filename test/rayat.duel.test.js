@@ -45,4 +45,30 @@ const A = 'p0-1', A2 = 'p0-2', Dp = 'p1-0', D2 = 'p1-2', X = 'p2-0';
   g.adv(1500); g.pause(true); g.adv(5000); g.buzzRaw(A, D.id); ok(!g.s.duel.buzz, 'الإيقاف المؤقت يجمّد القفل'); g.pause(false);
   g.adv(1000); g.buzzRaw(A, D.id); ok(!g.s.duel.buzz, 'بعد 2.5 ثانية لعب ما زال مقفلًا'); g.adv(600); g.buzzRaw(A, D.id); ok(g.s.stage === 'judge' && g.s.duel.buzz.pid === A, 'بعد 3 ثوانٍ يعمل الجرس'); }
 { const { g } = duel(); const D = g.s.duel; ok(D.q && g.bank.find(q => q.id === D.q.id).d === 3, 'سؤال المواجهة من أصعب درجة في المستوى'); }
+// ---------- الجرس العادل: يفوز من ضغط أولًا، لا من وصلت ضغطته أولًا ----------
+// rt = زمن الضغط الذي يرسله الجوال (من انفتاح زره هو حتى ضغطه). «وصلت عند» = كم مضى عند المشرف منذ انفتاح الجرس.
+const WIN = RayatGame.BUZZ_WIN, toOpen = g => { const H = g.s.duel || g.s.tie; g.adv(H.openAt - g.t()); };
+{ const { g } = duel(); const D = g.s.duel; toOpen(g);
+  g.adv(400); g.buzzRaw(Dp, D.id, 350); ok(g.s.stage === 'buzz' && !g.s.duel.buzz, 'أول ضغطة تصل لا تحسم فورًا: تبدأ مهلة قصيرة');
+  ok(JSON.stringify(g.pub()).indexOf('cand') < 0, 'الضغطات المنتظرة لا تُنشر للجوالات');
+  g.adv(200); g.buzzRaw(A, D.id, 180); g.adv(WIN - 201); ok(g.s.stage === 'buzz', 'قبل نهاية المهلة: لا حسم');
+  g.adv(2); ok(g.s.stage === 'judge' && g.s.duel.buzz.pid === A, 'ضغط أسرع (0.18 ث) وشبكته أبطأ: يفوز على من ضغط أبطأ (0.35 ث) ووصل أولًا');
+  ok(g.s.duel.buzz.rt === 180 && g.s.duel.buzz.of === 2, 'يُسجَّل زمن ضغط الفائز وعدد المتسابقين على الجرس'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(400); g.buzzRaw(Dp, D.id, 350); g.adv(WIN + 1); ok(g.s.stage === 'judge' && g.s.duel.buzz.pid === Dp, 'لم يصل غيره في المهلة: يفوز');
+  g.buzzRaw(A, D.id, 10); ok(g.s.duel.buzz.pid === Dp, 'ضغطة وصلت بعد المهلة لا تغيّر الفائز مهما ادّعت'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(1350); g.buzzRaw(Dp, D.id, 300); g.adv(150); g.buzzRaw(A, D.id, 0); g.adv(WIN);
+  ok(g.s.duel.buzz.pid === Dp, 'من يدّعي زمنًا غير معقول (صفر، وقد وصل بعد ثانية ونصف) لا يسبق الصادق'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(300); g.buzzRaw(A, D.id, 5000); g.adv(100); g.buzzRaw(Dp, D.id, 380); g.adv(WIN); ok(g.s.duel.buzz.pid === A && g.s.duel.buzz.rt === 300, 'زمن الضغط لا يُحسب أكبر من زمن الوصول عند المشرف'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(300); g.buzzRaw(A, D.id, 200); g.buzzRaw(A, D.id, 1); g.adv(100); g.buzzRaw(Dp, D.id, 150); g.adv(WIN); ok(g.s.duel.buzz.pid === Dp, 'ضغطة ثانية من الجوال نفسه لا تُحسب'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(300); g.buzzRaw(A, D.id, 250); g.adv(100); g.buzzRaw(Dp, D.id, 250); g.adv(WIN); ok(g.s.duel.buzz.pid === A, 'تساوى زمن الضغط: يفوز الأسبق وصولًا'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(300); g.buzzRaw(Dp, D.id, 100); g.buzzRaw(A, D.id); ok(g.s.stage === 'judge' && g.s.duel.buzz.pid === A, 'زر المشرف (بلا زمن ضغط) يحسم فورًا'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(200); g.buzzRaw(X, D.id, 50); g.adv(WIN + 1); ok(g.s.stage === 'buzz' && !g.s.duel.buzz, 'فريق متفرج لا يدخل السباق على الجرس'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); const left = g.left(); g.adv(left - 100); g.buzzRaw(A, D.id, 14000); g.adv(101); ok(g.s.stage === 'judge' && g.s.duel.buzz.pid === A, 'ضغط في آخر لحظة وانتهى وقت الجرس أثناء المهلة: تُحتسب ضغطته ولا يُقال «لم يضغط أحد»'); }
+{ const { g } = duel(); const D = g.s.duel; toOpen(g); g.adv(300); g.buzzRaw(A, D.id, 200); g.pause(true); g.adv(5000); ok(g.s.stage === 'buzz', 'الإيقاف المؤقت أثناء المهلة: لا حسم'); g.pause(false); g.adv(WIN + 1); ok(g.s.stage === 'judge' && g.s.duel.buzz.pid === A, 'وبعد الاستئناف يُحسم'); }
+{ const { g } = duel(); const D = g.s.duel, q0 = D.q.id; toOpen(g); g.adv(300); g.buzzRaw(Dp, D.id, 200); g.adv(WIN + 1); g.pick(Dp, D.id, wrongOf(D)); g.pick(A, D.id, wrongOf(D)); ok(g.s.stage === 'buzz' && g.s.duel.q.id !== q0 && !g.s.duel.cand, 'سؤال جديد يبدأ بلا ضغطات معلّقة');
+  toOpen(g); g.adv(250); g.buzzRaw(A, D.id, 200); g.adv(WIN + 1); ok(g.s.duel.buzz.pid === A, 'والجرس العادل يعمل في السؤال الجديد'); }
+// الفاصلة بالجرس العادل نفسه
+{ const g = mk(3, 2); g.start(); toStage(g, 'orders'); const S = g.S; RR.setPhase(S, RR.CFG.PHASES.length - 1); g.s.queue = []; g.crown(); ok(g.s.stage === 'tie', 'تعادل في الصدارة: مواجهة فاصلة'); const T = g.s.tie, b = 'p' + T.teams[1] + '-0', o = 'p' + T.teams[0] + '-0'; toOpen(g);
+  g.adv(350); g.tieBuzzRaw(o, 300); ok(!g.s.tie.buzz, 'الفاصلة: أول ضغطة تنتظر المهلة'); g.adv(150); g.tieBuzzRaw(b, 120); g.adv(WIN); ok(g.s.tie.buzz && g.s.tie.buzz.pid === b, 'الفاصلة: يفوز الأسرع ضغطًا');
+  const w = T.q.c.map((_, k) => k).find(k => k !== T.q.a); g.tiePick(b, w); ok(!g.s.tie.buzz && !g.s.tie.cand, 'أخطأ: يعود الجرس للفريق الآخر بلا ضغطات قديمة'); g.tieBuzzRaw(o, 9000); g.adv(WIN + 1); ok(g.s.tie.buzz && g.s.tie.buzz.pid === o, 'والفريق الآخر يضغط ويفوز بالجرس'); }
 console.log(`المواجهة بالخيارات: ${pass} نجح، ${fail} فشل`); process.exit(fail ? 1 : 0);

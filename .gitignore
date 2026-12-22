@@ -17,3 +17,8 @@ r3d/frames.json
 app/node_modules/
 app/out/
 test/e2e/
+
+# نسخة الرابط الثابت تُبنى بالأمر نفسه (node build-rayat.js) وتُنسخ لفرع gh-pages، فلا تُحفظ هنا
+dist/site/
+dist/site-nosfx/
+dist/mut/

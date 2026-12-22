@@ -3,18 +3,18 @@ const TEAM_DEF = [['الصقور', '#2f6fdb'], ['السهم', '#1f9d55'], ['ال
 const STAGE_AR = { lobby: 'الانتظار', phase: 'مشهد المرحلة', question: 'السؤال', reveal: 'كشف الإجابة', orders: 'القادة يختارون', exec: 'التنفيذ', scene: 'مشهد', predict: 'التوقعات', buzz: 'الاستباق', judge: 'الضاغط يختار إجابته', point: 'نقطة', gq: 'سؤال حامية القلعة', harvest: 'الحصاد', bini: 'البيني', tie: 'المواجهة الفاصلة', crown: 'التتويج' };
 const Host = {
   init() {
-    this.handled = {}; this.byPid = {}; this.peerPid = {}; this.bcPeers = new Map(); this.multSel = 2;
+    this.handled = {}; this.byPid = {}; this.peerPid = {}; this.bcPeers = new Map(); this.multSel = 2; this.sync = new RayatSync.Out(); this.askers = new Set(); this.rsSeen = new Map(); this.served = new Map();
     this.cfg = LS.get('rayat.cfg', { n: 4, teams: TEAM_DEF.map(t => ({ name: t[0], color: t[1] })), level: 'med', binisOn: true, seed: 7, total: 60 }); if (![40, 50, 60, 90].includes(this.cfg.total)) this.cfg.total = 60; this.cfg.level = { mid: 'easy', sec: 'med', uni: 'hard' }[this.cfg.level] || this.cfg.level;
     this.custom = LS.get('rayat.binis.custom', []); this.binisSel = LS.get('rayat.binis.sel', null);
     this.newGame(); const saved = LS.get('rayat.save', null);
     this.net = new Net('host');
-    this.net.on('peers', ch => this.onPeers(ch)); this.net.on('bcpres', (peer, pr, code, fp) => this.onBc(peer, pr, fp)); this.net.on('bcbye', peer => this.onLeave(peer));
+    this.net.on('peers', ch => this.onPeers(ch)); this.net.on('bcpres', (peer, pr, code, fp) => this.onBc(peer, pr, fp, code)); this.net.on('bcbye', peer => this.onLeave(peer));
     this.net.on('mqup', () => this.broadcast()); this.net.on('status', () => this.renderSide()); this.net.on('caps', () => this.onCaps());
     this.root = $('#app'); this.root.innerHTML = '<div class="hst"><div class="side" id="hside"></div><div class="main" id="hmain"></div></div>';
     this.net.init().then(() => { if (this.net.mq) this.net.mq.ensureKey().then(k => { if (k) { this.fp = k.fp; this.render(); this.broadcast(); } }); });
     if (saved && saved.s && saved.s.stage !== 'lobby' && saved.s.stage !== 'crown') this.askResume(saved);
     setInterval(() => { this.g.tick(); this.tickUI(); }, 200); setInterval(() => this.broadcast(), 2500); setInterval(() => this.checkBc(), 3000); setInterval(() => this.netWatch(), 1000);
-    window.addEventListener('beforeunload', () => this.save());
+    window.addEventListener('beforeunload', () => this.save()); Wake.start(); SFX.prefetch(); /* حاسوب المشرف لا ينام أثناء المسابقة، وأصواته تُحمَّل من الآن */
     this.render();
   },
   binisAll() { return (window.RAYAT_BINIS || []).concat(this.custom.map(b => ({ ...b, mine: true }))); },
@@ -26,15 +26,15 @@ const Host = {
   // إشارة شاشة العرض «انتهى المشهد»
   dispAck(peer, pr) { const m = pr && pr.sd; if (!m || typeof m.n !== 'number') return; this.ackN = this.ackN || {}; if (m.n <= (this.ackN[peer] || 0)) return; this.ackN[peer] = m.n; this.g.sceneAck(m.k); },
   hasDisplay() { return !!(this.mapLayer && this.mapOn) || this.display > 0 || (this.bcDisplay && Date.now() - this.bcDisplay < 12000); },
-  onPeers(ch) { ch.peers.forEach(p => { if (p.presence && p.presence.r === 'd' && !p.sameTab) this.dispAck(p.peer, p.presence); }); [...ch.joined, ...ch.updated].filter(p => !p.sameTab && p.kind === 'viewer').forEach(p => this.onPres(p.peer, p.presence || {}, p.by)); ch.left.forEach(p => this.onLeave(p.peer)); this.display = ch.peers.filter(p => p.presence && p.presence.r === 'd').length; if (ch.joined.length) this.broadcast(); this.renderSide(); },
-  onBc(peer, pr, fp) { const isNew = !this.bcPeers.has(peer); this.bcPeers.set(peer, Date.now()); if (isNew) setTimeout(() => this.broadcast(), 50); if (pr.r === 'd') { this.bcDisplay = Date.now(); this.dispAck(peer, pr); return; } this.onPres(peer, pr, fp || null); },
+  onPeers(ch) { ch.peers.forEach(p => { if (p.presence && p.presence.r === 'd' && !p.sameTab) this.dispAck(p.peer, p.presence); }); [...ch.joined, ...ch.updated].forEach(p => { if (!p.sameTab) this.rsCheck(p.peer, p.presence); }); [...ch.joined, ...ch.updated].filter(p => !p.sameTab && p.kind === 'viewer').forEach(p => this.onPres(p.peer, p.presence || {}, p.by)); ch.left.forEach(p => this.onLeave(p.peer)); this.display = ch.peers.filter(p => p.presence && p.presence.r === 'd').length; if (ch.joined.length) this.broadcast(); this.renderSide(); },
+  onBc(peer, pr, fp, code) { this.bcPeers.set(peer, Date.now()); if (code == null || code === this.g.s.code) this.rsCheck(peer, pr); if (pr.r === 'd') { this.bcDisplay = Date.now(); this.dispAck(peer, pr); return; } this.onPres(peer, pr, fp || null); },
   // انقطع نت المشرف أثناء المسابقة: توقف تلقائي حتى يعود، ثم تستأنف من حيث وقفت (الجوالات لا تخسر وقتها)
   netWatch() { const mq = this.net && this.net.mq, g = this.g; if (!mq || !mq.everUp || !g) return; const s = g.s, up = this.net.label().cls === 'on';
     // لا توقف إلا إذا كان في المسابقة متسابق متصل عبر الإنترنت (المتصلون من نوافذ الحاسوب نفسه لا يتأثرون)
     if (!up && !Object.keys(s.players).some(pid => s.players[pid].online !== false && this.netPid && this.netPid[pid])) { this.downSince = 0; return; }
     if (!up) { this.downSince = this.downSince || Date.now(); if (!this.autoPaused && Date.now() - this.downSince > 4000 && s.stage !== 'lobby' && s.stage !== 'crown' && !s.paused) { this.autoPaused = true; g.pause(true); this.changed && this.changed(); toast('انقطع اتصالك بالإنترنت: أوقفنا المسابقة حتى يعود', 5000); } }
     else { this.downSince = 0; if (this.autoPaused) { this.autoPaused = false; if (s.paused) { g.pause(false); this.changed && this.changed(); } toast('عاد الاتصال: استؤنفت المسابقة', 3500); } } },
-  checkBc() { this.renderSide(); const now = Date.now(); this.bcPeers.forEach((t, peer) => { if (now - t > 12000) { this.bcPeers.delete(peer); this.onLeave(peer); } }); },
+  checkBc() { this.renderSide(); const now = Date.now(); if (this.net.mq) this.net.mq.byeGrace = Object.keys(this.g.s.players).length > BIG_ROOM ? 7000 : 4500; /* في الغرف الكبيرة النبض عبر خادم واحد بالتناوب، فمهلة «وداع خادم واحد» أطول قليلًا */ this.bcPeers.forEach((t, peer) => { if (now - t > 12000) { this.bcPeers.delete(peer); this.onLeave(peer); } }); },
   onLeave(peer) { const pid = this.peerPid[peer]; if (pid) this.g.offline(pid); },
   onPres(peer, pr, by) { const g = this.g; if (pr.r !== 's' || !pr.pid || pr.c !== g.s.code) return; const pid = String(pr.pid).slice(0, 16); (this.netPid || (this.netPid = {}))[pid] = !String(peer).startsWith('bc:');
     if (this.byPid[pid] && by && this.byPid[pid] !== by) return; if (by) this.byPid[pid] = by; this.peerPid[peer] = pid;
@@ -46,13 +46,25 @@ const Host = {
     if ((m = fresh('sug'))) g.suggest(pid, m.o);
     if ((m = fresh('rdy'))) g.setReady(pid, m.cy);
     if ((m = fresh('pr'))) g.predict(pid, m.d, m.s);
-    if ((m = fresh('bz'))) g.buzz(pid, m.d);
+    if ((m = fresh('bz'))) { g.buzz(pid, m.d, this.rtOf(m)); this.buzzSoon(); } /* جوال بلا زمن ضغط: يُعامل بزمن وصوله، ويمر بالمهلة مثل غيره */
     if ((m = fresh('pk'))) g.pick(pid, m.d, m.i);
     if ((m = fresh('tp'))) g.tiePick(pid, m.i);
-    if ((m = fresh('tb'))) g.tieBuzz(pid);
+    if ((m = fresh('tb'))) { g.tieBuzz(pid, this.rtOf(m)); this.buzzSoon(); }
     if ((m = fresh('dip'))) g.dip(pid, m);
   },
+  // الجرس العادل: بعد أول ضغطة تُجمع الضغطات مهلة قصيرة ثم يُحسم الأسبق ضغطًا؛ نوقظ اللعبة عند نهاية المهلة بالضبط
+  rtOf(m) { return typeof m.rt === 'number' && isFinite(m.rt) && m.rt >= 0 ? m.rt : Infinity; }, // زمن الضغط رقم حقيقي فقط؛ غيره يُعامل بزمن الوصول
+  buzzSoon() { const g = this.g, H = g.s.stage === 'buzz' ? g.s.duel : g.s.stage === 'tie' ? g.s.tie : null; if (!H || !H.cand || !H.cand.length || this.buzzT) return; this.buzzT = setTimeout(() => { this.buzzT = null; this.g.tick(); this.buzzSoon(); }, g.s.paused ? 250 : Math.max(0, H.until - g.t()) + 5); }, /* أثناء الإيقاف المؤقت ننتظر بهدوء حتى الاستئناف */
   // ---------- البث ----------
+  /* جهاز يطلب الحالة كاملة (دخل للتو أو فاتته رسالة): تُرسل له وحده فلا يثقل على الباقين. وإن طلبها كثيرون معًا (زحمة الدخول) فنسخة واحدة للجميع. */
+  rsCheck(peer, pr) { const n = pr && pr.rs; if (typeof n !== 'number' || this.rsSeen.get(peer) === n) return; this.rsSeen.set(peer, n); this.askers.add(peer); if (!this.rsT) this.rsT = setTimeout(() => { this.rsT = null; this.serveAskers(); }, 120); },
+  serveAskers() { const now = performance.now(), all = [...this.askers]; if (!all.length) return;
+    const again = ms => { if (!this.rsT) this.rsT = setTimeout(() => { this.rsT = null; this.serveAskers(); }, ms); };
+    const many = all.length > 3 || all.some(p => !this.net.canDirect(p));
+    if (many) { const wait = (this.snapGap || 300) - (now - (this.snapAt || -1e9)); if (wait > 0) return again(wait + 10); this.askers.clear(); this.broadcast(); const snap = this.sync.snapshot(); if (snap) { this.snapAt = now; this.safeAt = now; this.snapGap = Math.max(300, Math.min(1500, this.sync.prevStr.length / 15)); /* كلما كبرت الحالة تباعدت النسخ العامة */ this.net.emit('state', snap); } return; }
+    // لكل جهاز نسخة واحدة في الثانية على الأكثر (جوال شبكته رديئة لا يستنزف المشرف)
+    const A = all.filter(p => now - (this.served.get(p) || -1e9) >= 1000); if (!A.length) return again(300);
+    A.forEach(p => { this.askers.delete(p); this.served.set(p, now); }); this.broadcast(); const snap = this.sync.snapshot(); if (snap) A.forEach(p => this.net.emit('state', snap, { to: p })); if (this.askers.size) again(300); },
   // ---------- الأرشيف: كل مسابقة تُحفظ بنتيجتها وخريطتها الأخيرة (صورة الذكرى) وشريط الحرب ----------
   archive() { return LS.get('rayat.archive', []); },
   saveArchive() { const g = this.g, s = g.s; if (s.stage !== 'crown' || s.winner == null || !g.S) return; const key = s.code + '-' + (s.startedAt || s.v); if (this.archivedKey === key) return; this.archivedKey = key;
@@ -70,7 +82,11 @@ const Host = {
       ${x.ribbon && x.ribbon.length ? `<b>شريط الحرب</b>${x.ribbon.map(r => `<div style="font-size:14px"><b style="color:var(--gold)">${esc(r.name)}</b>: <span class="mut">${r.ev.map(esc).join(' · ')}</span></div>`).join('')}` : ''}
       <div class="row"><button class="btn pri" id="arcopy">نسخ النتيجة</button><button class="btn" data-close>إغلاق</button></div></div>`, m => { $('#arcopy', m).onclick = () => { try { navigator.clipboard.writeText(txt).then(() => toast('نُسخت النتيجة')).catch(() => toast('تعذّر النسخ')); } catch (e) { toast('تعذّر النسخ'); } }; }); },
   changed() { if (this.g.s.stage === 'crown') this.saveArchive(); if (!this.bq) this.bq = setTimeout(() => { this.bq = null; this.broadcast(); }, 40); if (!this.rq) this.rq = requestAnimationFrame(() => { this.rq = null; this.render(); }); if (!this.sq) this.sq = setTimeout(() => { this.sq = null; this.save(); }, 800); },
-  broadcast() { const P = this.g.pub(); if (this.fp) P.fp = this.fp; P.hs = this.hs || (this.hs = uid(8)); /* هوية جلسة المشرف: إن أُعيد فتحه يقبل الجوال حالته ولو صغر رقمها */ this.net.emit('state', P); if (this.mapLayer) { try { Display.onState(JSON.parse(JSON.stringify(P))); } catch (e) { console.error(e); } this.renderMapCtl(); } },
+  /* البث: «ما تغيّر فقط» في كل مرة (فرق صغير)، والحالة كاملة حين يكبر التغيير. ومعه نسخة كاملة للاحتياط كل 20 ثانية عبر خادم واحد بالتناوب؛ المواكب يهملها. */
+  broadcast() { const P = this.g.pub(); if (this.fp) P.fp = this.fp; P.hs = this.hs || (this.hs = uid(8)); /* هوية جلسة المشرف: إن أُعيد فتحه يقبل الجوال حالته ولو صغر رقمها */
+    const m = this.sync.next(P), now = performance.now(); this.net.emit(m.t, m.d);
+    if (m.t === 'state') this.safeAt = now; else if (now - (this.safeAt || 0) > 20000) { this.safeAt = now; this.net.emit('state', this.sync.snapshot(), { one: true }); }
+    if (this.mapLayer) { try { Display.onState(JSON.parse(JSON.stringify(P))); } catch (e) { console.error(e); } this.renderMapCtl(); } },
   save() { try { LS.set('rayat.save', JSON.parse(this.g.save())); } catch (e) { } },
   // ---------- الواجهة ----------
   tickUI() { const el = $('#htm'); if (el) { const l = this.g.left(); el.textContent = this.g.s.deadline ? Math.ceil(l / 1000) + ' ث' : ''; }

@@ -13,18 +13,24 @@ const Phone = {
     this.keepId = () => { if (this.code) LS.set('rayat.id.' + this.code, { pid: this.pid, me: this.me, sign: sg(), at: Date.now() }); }; this.keepId(); setInterval(() => this.keepId(), 2000); addEventListener('pagehide', () => { if (this.code) LS.set('rayat.id.' + this.code, { pid: this.pid, me: this.me, sign: sg(), at: 0 }); });
     this.n = SS.get('rayat.n', 0); this.P = null; this.picks = []; this.tab = null; this.local = {}; this.seen = LS.get('rayat.seen', {});
     this.net = new Net('student'); if (fp) this.net.expectFp = fp;
-    this.net.on('state', P => this.onState(P)); this.net.on('status', () => this.render());
+    // الحالة تصل فروقًا صغيرة تُركَّب على ما عندنا؛ وإن فاتنا شيء نطلب الحالة كاملة من المشرف (حقل rs)
+    this.sync = new RayatSync.In({ out: P => this.onState(P), ask: n => this.net.presence({ rs: n }), accept: P => !(this.code && P.code !== this.code) });
+    this.net.on('state', P => this.sync.full(P)); this.net.on('delta', D => this.sync.delta(D)); this.net.on('status', () => this.render());
     this.net.on('caps', () => { if (this.code) this.join(); });
-    this.net.init(); setInterval(() => this.net.heartbeat(), 3000); setInterval(() => this.tick(), 250);
+    this.net.init(); this.sync.start(); setInterval(() => this.net.heartbeat(!!(this.P && this.P.players && Object.keys(this.P.players).length > BIG_ROOM)), 3000); setInterval(() => this.tick(), 250); Wake.start();
     this.root = $('#app'); this.render(); setTimeout(() => { if (!this.P) this.render(); }, 9600);
   },
-  async join() { this.net.code = this.code; await this.net.joinRoom(this.code); this.pres(); },
+  async join() { this.net.code = this.code; this.sync.room(this.code); await this.net.joinRoom(this.code); this.pres(); },
   pres() { this.net.presence({ r: 's', c: this.code, pid: this.pid, nm: this.me.nm || null, tw: this.me.tw ?? null }); },
   send(f, d) { this.n++; this.SS.set('rayat.n', this.n); this.net.presence({ [f]: Object.assign({ n: this.n }, d) }); },
-  onState(P) { if (!P || (this.code && P.code !== this.code)) return; if (!this.code) this.code = P.code; if (this.P && P.v < this.P.v && P.hs === this.P.hs) return;
+  onState(P) { if (!P || (this.code && P.code !== this.code)) return; if (!this.code) this.code = P.code; /* الترتيب مضمون من طبقة التزامن (RayatSync.In)، فلا حاجة لمقارنة العدّاد v (كان يبدأ من جديد بعد تغيير الإعدادات قبل البدء فتُهمل الحالة) */
     { const t0 = this.P && this.myTeam(), was = t0 != null && this.P.teams[t0] && this.P.teams[t0].cap === this.pid, me1 = P.players && P.players[this.pid], now = !!(me1 && P.teams && P.teams[me1.t] && P.teams[me1.t].cap === this.pid); if (this.P && !was && now && P.stage === 'phase') { toast('👑 أنت قائد فريقك في هذه المرحلة', 4000); try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch (e) { } } }
-    const prev = this.P; this.P = P; this.lastState = performance.now(); if (P.tm) { this.endAt = performance.now() + P.tm.r; { const k = P.stage + ':' + (P.ev ? P.ev.id : '') + ':' + (P.q ? P.q.id : ''); if (this.tmKey !== k) { this.tmKey = k; this.tmTot = P.tm.r; } else this.tmTot = Math.max(this.tmTot || 0, P.tm.r); } this.dur = P.tm.d; } else this.endAt = 0;
-    { const L = P.stage === 'buzz' && P.duel ? P.duel.lock : P.stage === 'tie' && P.tie ? P.tie.lock : 0; this.lockUntil = P.paused ? Infinity : performance.now() + (L || 0); }
+    const prev = this.P; this.P = P; this.lastState = performance.now(); if (P.stage === 'crown') Wake.stop(); else if (!Wake.want) Wake.start(); /* الشاشة تبقى مضاءة حتى التتويج */ if (P.tm) { this.endAt = performance.now() + P.tm.r; { const k = P.stage + ':' + (P.ev ? P.ev.id : '') + ':' + (P.q ? P.q.id : ''); if (this.tmKey !== k) { this.tmKey = k; this.tmTot = P.tm.r; } else this.tmTot = Math.max(this.tmTot || 0, P.tm.r); } this.dur = P.tm.d; } else this.endAt = 0;
+    /* لحظة انفتاح الجرس على هذا الجوال: تُثبَّت لكل سؤال مواجهة (أقرب تقدير من الرسائل الواصلة)، فلا تتحرك مع كل رسالة.
+       منها يُحسب «زمن الضغط» الذي يُرسل للمشرف، فيفوز من ضغط أولًا لا من شبكته أسرع. ومؤقت دقيق يفتح الزر في لحظته. */
+    { const H = P.stage === 'buzz' && P.duel ? P.duel : P.stage === 'tie' && P.tie ? P.tie : null, key = H && !P.paused ? P.stage + ':' + (H.id || '') + ':' + (H.q ? H.q.id : '') : null, at = performance.now() + ((H && H.lock) || 0);
+      if (!key) { this.lockKey = null; this.lockUntil = P.paused ? Infinity : 0; } else if (this.lockKey !== key) { this.lockKey = key; this.lockUntil = at; } else this.lockUntil = H.lock > 0 && at > this.lockUntil + 1500 ? at : Math.min(this.lockUntil, at); /* المشرف يقول الجرس مقفل لمدة أطول بكثير مما عندنا (فاتنا إيقاف مؤقت): نأخذ بقوله */
+      clearTimeout(this.lockT); const l = this.lockLeft(); if (key && l > 0) this.lockT = setTimeout(() => this.lockUI(), l + 1); }
     if (P.mapSeed != null && (!this.M || this.mkey !== P.teams.length + ':' + P.mapSeed)) { this.mkey = P.teams.length + ':' + P.mapSeed; this.M = RayatMap.build(P.teams.length, P.mapSeed); if (this.mapOpen) this.closeMap(); this.dropMap(); }
     if (this.MW && P.vis) { if (P.ev && P.ev.id !== this.lastEv) { this.lastEv = P.ev.id; (this.evq = this.evq || []).push(P.ev); if (!this.pumping) this.pump(); }
       else if (!this.playing) this.syncVis(); this.mapInfo(); }
@@ -37,6 +43,7 @@ const Phone = {
     this.render(); },
   // الجرس مقفل ثلاث ثوانٍ للقراءة (المشرف يرفض أي ضغطة قبلها)، والزر يعدّ تنازليًا ثم يعمل
   lockLeft() { return Math.max(0, (this.lockUntil || 0) - performance.now()); },
+  pressRt() { return this.lockKey ? Math.max(0, Math.round(performance.now() - this.lockUntil)) : 0; }, // كم مضى بين انفتاح الزر هنا والضغط
   buzzBtn(attr) { const l = this.lockLeft(); return l > 0 ? `<button class="buzz k locked" ${attr} data-lock disabled>اقرأ… ${Math.min(9, Math.ceil(l / 1000))}</button>` : `<button class="buzz k" ${attr} data-lock>اضغط!</button>`; },
   lockUI() { $$('[data-lock]').forEach(b => { if (b.dataset.done) return; const l = this.lockLeft(); if (l > 0) { b.disabled = true; b.classList.add('locked'); b.textContent = 'اقرأ… ' + Math.min(9, Math.ceil(l / 1000)); } else if (b.classList.contains('locked')) { b.disabled = false; b.classList.remove('locked'); b.textContent = 'اضغط!'; this.buzzV(40); } }); },
   buzzV(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } },
@@ -191,10 +198,10 @@ const Phone = {
   bind() { const P = this.P;
     $$('[data-ans]').forEach(b => b.onclick = () => { if (P.paused) return; const i = +b.dataset.ans; this.local.ans = i; const q = P.q; this.SS.set('rayat.ans', { q: q.id, c: i }); this.send('an', { q: q.id, c: i }); this.buzzV(30); this.render(); });
     $$('[data-pred]').forEach(b => b.onclick = () => { this.local.pred = b.dataset.pred; this.send('pr', { d: P.duel.id, s: b.dataset.pred }); this.render(); });
-    $$('[data-buzz]').forEach(b => b.onclick = () => { if (this.lockLeft() > 0 || P.paused) return; b.dataset.done = 1; this.send('bz', { d: P.duel.id }); this.buzzV(80); b.textContent = '✓'; b.disabled = true; });
+    $$('[data-buzz]').forEach(b => b.onclick = () => { if (this.lockLeft() > 0 || P.paused) return; b.dataset.done = 1; this.send('bz', { d: P.duel.id, rt: this.pressRt() }); this.buzzV(80); b.textContent = '✓'; b.disabled = true; });
     $$('[data-pick]').forEach(b => b.onclick = () => { if (P.paused) return; this.send('pk', { d: P.duel.id, i: +b.dataset.pick }); this.buzzV(40); $$('[data-pick]').forEach(x => { x.disabled = true; x.classList.add(x === b ? 'sel' : 'dim'); }); });
     $$('[data-tpick]').forEach(b => b.onclick = () => { if (P.paused) return; this.send('tp', { i: +b.dataset.tpick }); this.buzzV(40); $$('[data-tpick]').forEach(x => { x.disabled = true; x.classList.add(x === b ? 'sel' : 'dim'); }); });
-    $$('[data-tbuzz]').forEach(b => b.onclick = () => { if (this.lockLeft() > 0 || P.paused) return; b.dataset.done = 1; this.send('tb', {}); this.buzzV(80); b.textContent = '✓'; b.disabled = true; });
+    $$('[data-tbuzz]').forEach(b => b.onclick = () => { if (this.lockLeft() > 0 || P.paused) return; b.dataset.done = 1; this.send('tb', { rt: this.pressRt() }); this.buzzV(80); b.textContent = '✓'; b.disabled = true; });
     $$('[data-tab]').forEach(b => b.onclick = () => { this.tab = b.dataset.tab; this.render(); });
     $$('[data-gx]').forEach(b => b.onclick = e => { e.stopPropagation(); this.seen[b.dataset.gx] = 1; LS.set('rayat.seen', this.seen); this.render(); });
     $$('[data-opt]').forEach(b => b.onclick = () => this.chooseOpt(this.curList[+b.dataset.opt]));

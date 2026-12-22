@@ -28,6 +28,20 @@ function pageBase() { if (!(window.claude && window.claude.use) && /^https?:$/.t
 function joinUrl(code, fp) { const base = LS.get('rayat.url', '') || pageBase() || ARTIFACT_URL; if (!base || base.startsWith('%%')) return ''; return base.split('#')[0] + '#join-' + code + (fp ? '-' + fp : ''); }
 function qrSvg(text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch (e) { return ''; } }
 
+// الغرفة الكبيرة: فوق هذا العدد من اللاعبين يخفّ النبض الدوري (انظر Net.heartbeat)
+const BIG_ROOM = 24;
+/* ---------- منع انطفاء الشاشة أثناء المسابقة ----------
+   الجوال إذا انطفأت شاشته قطع النظام اتصاله. نطلب من المتصفح إبقاء الشاشة مضاءة ما دامت الصفحة ظاهرة،
+   ونعيد الطلب عند العودة للصفحة (المتصفح يلغيه تلقائيًا إذا أُخفيت) وعند أول لمسة (بعض المتصفحات تشترطها).
+   المتصفحات القديمة التي لا تدعمه تبقى على ما كانت: إعادة اتصال تلقائية عند العودة. */
+const Wake = { lock: null, on: false, want: false, n: 0, err: null,
+  get ok() { return typeof navigator !== 'undefined' && !!navigator.wakeLock && typeof navigator.wakeLock.request === 'function'; },
+  async req() { if (!this.ok || !this.want || this.lock || this.busy || document.hidden) return; this.busy = true;
+    try { const l = await navigator.wakeLock.request('screen'); this.n++; this.err = null; if (!this.want) { try { l.release(); } catch (e) { } } else { this.lock = l; l.addEventListener('release', () => { if (this.lock === l) this.lock = null; }); } } catch (e) { this.err = (e && e.name) || 'error'; }
+    this.busy = false; },
+  start() { this.want = true; if (!this.on) { this.on = true; document.addEventListener('visibilitychange', () => this.req()); addEventListener('pointerdown', () => this.req(), { passive: true, capture: true }); } this.req(); },
+  stop() { this.want = false; const l = this.lock; this.lock = null; if (l) { try { l.release(); } catch (e) { } } } };
+
 // ---------- تشفير الرسائل الخاصة (ECDH P-256 + AES-GCM) ----------
 // كل جوال يولّد مفتاحًا، ولا يستطيع أحد غيره وغير حاسوب المشرف قراءة رسالته الخاصة.
 const Crypt = {
@@ -47,7 +61,7 @@ class Net {
   on(t, f) { (this.H[t] = this.H[t] || []).push(f); }
   fire(t, ...a) { (this.H[t] || []).forEach(f => { try { f(...a); } catch (e) { console.error(e); } }); }
   async init() {
-    try { this.bc = new BroadcastChannel('rayat-v1'); this.bc.onmessage = e => this.onBC(e.data); } catch (e) { this.bc = null; }
+    try { this.bc = new BroadcastChannel('rayat-v2'); this.bc.onmessage = e => this.onBC(e.data); } catch (e) { this.bc = null; }
     const C = window.claude;
     if (C && typeof C.use === 'function') {
       const safe = n => Promise.race([C.use(n).catch(() => null), new Promise(r => setTimeout(() => r(null), 12000))]);
@@ -72,6 +86,7 @@ class Net {
     try { this.named = await this.room.join(name); } catch (e) { this.err = (e && e.code) || 'join_failed'; this.fire('status'); return false; }
     const R = this.named, onErr = e => { this.err = e && e.code; this.connected = false; this.fire('status'); };
     R.on('state', m => this.fire('state', m.data, m), onErr);
+    R.on('delta', m => this.fire('delta', m.data, m), onErr);
     R.on('roster', m => this.fire('roster', m.data, m), onErr);
     R.on('priv', m => this.fire('priv', m.data, m), onErr);
     R.onPeers(ch => this.fire('peers', ch), onErr);
@@ -80,11 +95,16 @@ class Net {
     this.fire('status');
     return true;
   }
-  emit(topic, data) {
+  /* opt.to: لجهاز واحد فقط (حالة كاملة لمن طلبها، فلا يثقل طلبه على الباقين). opt.one: عبر خادم بث واحد بالتناوب (نسخة الاحتياط الدورية). */
+  emit(topic, data, opt) {
+    const to = opt && opt.to;
+    if (to) { if (String(to).startsWith('mq:')) { if (this.mq) this.mq.pub('c/' + String(to).slice(3), data); } else if (String(to).startsWith('bc:')) { if (this.bc) { try { this.bc.postMessage({ t: topic, d: data, from: this.tab, code: this.code, to: String(to).slice(3) }); } catch (e) { } } } return; }
     if (this.named) this.named.emit(topic, data).catch(e => { this.err = (e && e.code) || 'emit'; this.fire('status'); });
     if (this.bc) { try { this.bc.postMessage({ t: topic, d: data, from: this.tab, code: this.code }); } catch (e) { } }
-    if (this.mq) { const sub = { state: 'h/s', roster: 'h/r', priv: 'h/v' }[topic]; if (sub) this.mq.pub(sub, data); }
+    if (this.mq) { const sub = { state: 'h/s', delta: 'h/d', roster: 'h/r', priv: 'h/v' }[topic]; if (sub) this.mq.pub(sub, data, 1, !!(opt && opt.one)); }
   }
+  // هل يمكن مخاطبة هذا الجهاز وحده؟ (غرفة Claude لا تدعم ذلك فنبث للجميع)
+  canDirect(peer) { const p = String(peer); return (p.startsWith('mq:') && !!this.mq) || (p.startsWith('bc:') && !!this.bc); }
   // يحدد هل نثق بمفتاح المشرف: البصمة من رابط QR، وإلا أول مشرف موثَّق لهذه الغرفة
   trustHost(fp) {
     if (this.expectFp) { if (fp === this.expectFp) return true; this.untrusted.add(fp); return false; }
@@ -93,8 +113,10 @@ class Net {
     if (t === fp) return true; this.untrusted.add(fp); return false;
   }
   resetTrust() { try { sessionStorage.removeItem('rayat.hfp.' + this.code); } catch (e) { } this.expectFp = null; this.untrusted.clear(); }
-  heartbeat() { this.bcPres(); this.mqPres(); }
-  mqPres() { if (this.mq && this.mq.code) { this.pn = Math.max(Date.now(), this.pn + 1); this.mq.pub('p/' + this.mq.cid, Object.assign({}, this.myPres, { _n: this.pn })); } }
+  /* النبض الدوري (كل 3 ثوانٍ) لا يحمل جديدًا. في الغرف الكبيرة (one=true) يذهب عبر خادم بث واحد بالتناوب بدل الثلاثة،
+     فيقل ما يستقبله حاسوب المشرف إلى الثلث. أما الإجابة والضغط وكل ما هو جديد فيذهب عبر الخوادم كلها فورًا كما كان. */
+  heartbeat(one) { this.bcPres(); this.mqPres(one); }
+  mqPres(one) { if (this.mq && this.mq.code) { this.pn = Math.max(Date.now(), this.pn + 1); this.mq.pub('p/' + this.mq.cid, Object.assign({}, this.myPres, { _n: this.pn }), 1, !!one); } }
   presence(patch) {
     Object.entries(patch).forEach(([k, v]) => { if (v === null) delete this.myPres[k]; else this.myPres[k] = v; });
     if (this.named) this.named.presence(patch).catch(() => { });
@@ -103,8 +125,8 @@ class Net {
   bcPres() { if (this.bc) { try { this.bc.postMessage({ t: 'pres', d: this.myPres, from: this.tab, code: this.code }); } catch (e) { } } }
   bye() { if (this.bc) { try { this.bc.postMessage({ t: 'bye', from: this.tab }); } catch (e) { } } }
   onBC(m) {
-    if (!m || m.from === this.tab) return;
-    if (m.t === 'state' || m.t === 'roster' || m.t === 'priv') { if (this.code && m.code && m.code !== this.code && this.role !== 'display') return; this.fire(m.t, m.d, { peer: 'bc:' + m.from, viaBC: true }); }
+    if (!m || m.from === this.tab || (m.to && m.to !== this.tab)) return;
+    if (m.t === 'state' || m.t === 'delta' || m.t === 'roster' || m.t === 'priv') { if (this.code && m.code && m.code !== this.code && this.role !== 'display') return; this.fire(m.t, m.d, { peer: 'bc:' + m.from, viaBC: true }); }
     else if (m.t === 'pres') this.fire('bcpres', 'bc:' + m.from, m.d || {}, m.code);
     else if (m.t === 'bye') this.fire('bcbye', 'bc:' + m.from);
     
@@ -129,7 +151,7 @@ const BROKERS = window.RAYAT_BROKERS || [
   { h: 'broker.hivemq.com', p: 8884, path: '/mqtt', ssl: true, n: 'HiveMQ' },
   { h: 'test.mosquitto.org', p: 8081, path: '/mqtt', ssl: true, n: 'Mosquitto' }
 ];
-const TOPIC_ROOT = 'rayat-war/v1/';
+const TOPIC_ROOT = 'rayat-war/v2/'; // v2: الحالة تُرسل فروقًا (h/d) والكاملة عند الحاجة (h/s للجميع، c/<الجهاز> لجهاز واحد)
 
 // توقيع ECDSA: يمنع أي جهاز من انتحال صوت المشرف أو هوية طالب آخر
 const Sign = {
@@ -190,7 +212,7 @@ class Mq {
       if (l.dead) return;
       let c; try { c = this.client(b, i, l); } catch (e) { return retry(); }
       l.c = c; c.onConnectionLost = () => { l.up = false; this.net.fire('status'); retry(); };
-      try { c.connect(this.connOpts(b, () => { if (l.dead) { try { c.disconnect(); } catch (e) { } return; } l.up = true; l.tries = 0; if (host) c.subscribe(this.base + 'p/+', { qos: 1 }); c.subscribe(this.base + 'h/+', { qos: 1 }); this.net.fire('status'); this.net.fire('mqup'); }, () => { l.up = false; retry(); })); } catch (e) { retry(); }
+      try { c.connect(this.connOpts(b, () => { if (l.dead) { try { c.disconnect(); } catch (e) { } return; } l.up = true; l.tries = 0; if (host) c.subscribe(this.base + 'p/+', { qos: 1 }); else c.subscribe(this.base + 'c/' + this.cid, { qos: 1 }); c.subscribe(this.base + 'h/+', { qos: 1 }); this.net.fire('status'); this.net.fire('mqup'); }, () => { l.up = false; retry(); })); } catch (e) { retry(); }
     };
     const retry = () => { if (l.dead) return; clearTimeout(l.t); l.t = setTimeout(connect, Math.min(10000, 800 * Math.pow(1.7, Math.min(l.tries, 6))) + (host ? 0 : Math.random() * 1500)); };
     if (host) connect(); else l.t = setTimeout(connect, i ? 200 + Math.random() * 1200 : 0); /* الجوالات تتصل بالخوادم متباعدة قليلًا فلا تزدحم شبكة القاعة */
@@ -226,22 +248,29 @@ class Mq {
   }
   upCount() { return this.links.filter(l => l && l.up).length; }
   // نشر رسالة موقّعة
-  async pub(sub, data, qos = 1) {
-    const k = await this.ensureKey(); const d = JSON.stringify(data);
+  // النشر بالدور: التوقيع غير متزامن، فبدون الدور قد تخرج رسالة قبل التي سبقتها
+  pub(sub, data, qos = 1, one = false) { const d = JSON.stringify(data), run = () => this.pubNow(sub, d, qos, one), p = (this.pq || Promise.resolve()).then(run, run); this.pq = p.catch(() => { }); return p; }
+  async pubNow(sub, d, qos, one) {
+    const k = await this.ensureKey();
     const env = k ? JSON.stringify({ k: k.pub, s: await Sign.sign(k.priv, sub + '|' + d), d }) : JSON.stringify({ d });
-    const targets = this.multi ? this.links.filter(l => l && l.up) : (this.active && this.active.up ? [this.active] : []);
+    let targets = this.multi ? this.links.filter(l => l && l.up) : (this.active && this.active.up ? [this.active] : []);
+    /* خادم واحد بالتناوب. الجوال يدور فقط على الخوادم التي وصلته منها رسائل المشرف في آخر 8 ثوانٍ (المشرف يبث كل ثانيتين ونصف عبر خوادمه كلها)،
+       فيسمعه المشرف كل 3 ثوانٍ حتى لو لم يجمعهما إلا خادم واحد. وإن لم يُعرف أين المشرف فعبر الكل كما كان. */
+    if (one && targets.length > 1) { let T = targets; if (this.role !== 'host') { const n = performance.now(); T = targets.filter(l => l.hostAt && n - l.hostAt < 8000); }
+      if (T.length) { this.rr = (this.rr || 0) + 1; targets = [T[this.rr % T.length]]; } }
+    this.stats.outB = (this.stats.outB || 0) + env.length * targets.length;
     targets.forEach(l => { try { const m = new Paho.Message(env); m.destinationName = this.base + sub; m.qos = qos; l.c.send(m); this.stats.out++; } catch (e) { } });
     return targets.length;
   }
   async onMsg(topic, payload, link) {
-    this.stats.in++; this.lastIn = performance.now();
+    this.stats.in++; this.stats.inB = (this.stats.inB || 0) + payload.length; this.lastIn = performance.now();
     if (!topic.startsWith(this.base)) return;
     const sub = topic.slice(this.base.length);
     let env; try { env = JSON.parse(payload); } catch (e) { return; }
     if (sub.startsWith('p/')) {
       if (this.role !== 'host') return;
       const cid = sub.slice(2), peer = 'mq:' + cid;
-      if (env.bye) { const t0 = Date.now(); setTimeout(() => { const pv = this.seen && this.seen.get(cid); if (!pv || !pv.at || pv.at < t0) this.net.fire('bcbye', peer); }, 4500); return; } /* وداع من خادم واحد لا يعني الخروج: الجوال قد يكون متصلًا بغيره */
+      if (env.bye) { const t0 = Date.now(); setTimeout(() => { const pv = this.seen && this.seen.get(cid); if (!pv || !pv.at || pv.at < t0) this.net.fire('bcbye', peer); }, this.byeGrace || 4500); return; } /* وداع من خادم واحد لا يعني الخروج: الجوال قد يكون متصلًا بغيره */
       if (!env.k || !env.s || typeof env.d !== 'string') { this.stats.bad++; return; }
       if (!(await Sign.verify(env.k, env.s, sub + '|' + env.d))) { this.stats.bad++; return; }
       let pr; try { pr = JSON.parse(env.d); } catch (e) { return; }
@@ -253,14 +282,18 @@ class Mq {
       this.net.fire('bcpres', peer, pr, pr.c, fp);
       return;
     }
-    if (sub.startsWith('h/')) {
-      const t = { 'h/s': 'state', 'h/r': 'roster', 'h/v': 'priv' }[sub]; if (!t) return;
+    if (sub.startsWith('h/') || sub === 'c/' + this.cid) {
+      const t = sub[0] === 'c' ? 'state' : { 'h/s': 'state', 'h/d': 'delta', 'h/r': 'roster', 'h/v': 'priv' }[sub]; if (!t) return;
       if (!env.k || !env.s || typeof env.d !== 'string') { this.stats.bad++; return; }
-      if (this.role !== 'host') { const D = this.dupH || (this.dupH = []); if (D.includes(env.s)) return; D.push(env.s); if (D.length > 40) D.shift(); } /* الرسالة نفسها تصل من أكثر من خادم: تُعالج مرة واحدة */
+      /* الرسالة نفسها تصل من أكثر من خادم: تُعالج مرة واحدة. ونسجّل لكل خادم متى وصلتنا منه رسالة مشرف صحيحة التوقيع (hostAt)، فنعرف أين المشرف. */
+      let W = null; if (this.role !== 'host') { const D = this.dupH || (this.dupH = []), M = this.sigW || (this.sigW = new Map()); W = M.get(env.s);
+        if (D.includes(env.s)) { if (W && link) { if (W.ok) link.hostAt = performance.now(); else W.links.push(link); } return; }
+        D.push(env.s); W = { ok: false, links: link ? [link] : [] }; M.set(env.s, W); if (D.length > 40) M.delete(D.shift()); }
       const fp = await Sign.fp(env.k);
       if (this.role === 'host') { if (this.key && env.k !== this.key.pub && t === 'state') this.net.fire('foreignhost', fp); return; }
       if (!this.net.trustHost(fp)) { this.stats.bad++; return; }
       if (!(await Sign.verify(env.k, env.s, sub + '|' + env.d))) { this.stats.bad++; return; }
+      if (W) { W.ok = true; const n = performance.now(); W.links.forEach(l => { l.hostAt = n; }); W.links = []; }
       let d; try { d = JSON.parse(env.d); } catch (e) { return; }
       this.net.fire(t, d, { peer: 'mq-host', viaMQ: true });
     }

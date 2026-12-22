@@ -1,6 +1,8 @@
 /* رايات — الأصوات: تسجيلات حقيقية مرخّصة فقط (المصادر في assets/sfx/SOURCE.txt)، بلا موسيقى ولا طبول ولا أصوات بشرية. المؤثرات قصيرة ومنخفضة كي يبقى صوت المشرف مسموعًا.
    الحصر الكامل للعينات واستعمالها: node test/rayat.sfx.audit.js */
-const SFX_DATA = '%%SFX%%';
+let SFX_DATA = '%%SFX%%';
+// النسخة الخفيفة (الرابط الثابت): الأصوات في ملف مستقل بجانب الصفحة، تحمّله شاشة العرض ولوحة المشرف فقط. جوال الطالب لا يشغّل أصواتًا فلا يحمّلها.
+const SFX_URL = '%%SFX_URL%%';
 const SFX = {
   ctx: null, on: true, buf: {}, dec: {}, fail: [], live: new Set(), vol: .85, susp: false,
   // الكتم على المخرج الرئيس: يشمل الخلفية المستمرة والأصوات الجارية والمجدولة معًا، ورفعه لا ينشئ خلفية ثانية
@@ -11,15 +13,20 @@ const SFX = {
   setOn(v) { this.on = !!v; if (this.master) this.master.gain.value = this.gainNow(); },
   unlock() { try { if (!this.ctx) { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = this.gainNow(); try { const L = this.ctx.createDynamicsCompressor(); L.threshold.value = -10; L.knee.value = 6; L.ratio.value = 8; L.attack.value = .003; L.release.value = .2; this.master.connect(L).connect(this.ctx.destination); } catch (e) { this.master.connect(this.ctx.destination); } /* محدِّد: الضربات المتراكمة (الارتطام والالتحام) لا تتشوّه */ this.load(); } if (this.ctx.state === 'suspended' && !this.susp) this.ctx.resume().catch(() => { }); } catch (e) { this.fail.push('ctx: ' + (e && e.message)); } },
   // فك ترميز كل العينات فور تفعيل الصوت؛ الفشل يُسجَّل في SFX.fail ويظهر في SFX.status()
-  load() { if (typeof SFX_DATA !== 'object' || !SFX_DATA) { this.fail.push('لا عينات مضمّنة'); return; }
+  split() { return typeof SFX_URL === 'string' && !!SFX_URL && !SFX_URL.startsWith('%%'); },
+  // تحميل ملف الأصوات مبكرًا (قبل أول ضغطة) لمن يشغّل الأصوات فقط؛ يُعاد عند الفشل، وفك الترميز يبدأ حين يتوفر الملف وسياق الصوت معًا
+  prefetch() { if ((typeof SFX_DATA === 'object' && SFX_DATA) || this.fetching || !this.split()) return; this.tries = (this.tries || 0) + 1;
+    this.fetching = fetch(SFX_URL).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => { SFX_DATA = d; this.fileErr = null; if (this.ctx) { this.load(); if (this.wantAmb) this.ambient(); } })
+      .catch(e => { this.fetching = null; this.fileErr = 'ملف الأصوات لم يُحمَّل (' + ((e && e.message) || 'خطأ') + ')'; console.warn('رايات:', this.fileErr); if (this.tries < 6) setTimeout(() => this.prefetch(), 4000); else if (typeof toast === 'function') toast('تعذّر تحميل ملف الأصوات: ستعمل الشاشة بلا صوت. تأكد من الإنترنت ثم حدّث الصفحة.', 9000); }); },
+  load() { if (typeof SFX_DATA !== 'object' || !SFX_DATA) { if (!this.split()) this.fail.push('لا عينات مضمّنة'); return; }
     Object.entries(SFX_DATA).forEach(([k, b64]) => { try { const bin = atob(b64), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
       this.dec[k] = this.ctx.decodeAudioData(a.buffer).then(b => { this.buf[k] = b; return b; }).catch(e => { this.fail.push(k); console.warn('رايات: تعذّر تحميل الصوت', k, e && e.message); return null; }); } catch (e) { this.fail.push(k); console.warn('رايات: تعذّر تحميل الصوت', k); } }); },
-  status() { return { total: typeof SFX_DATA === 'object' && SFX_DATA ? Object.keys(SFX_DATA).length : 0, loaded: Object.keys(this.buf).length, failed: this.fail.slice(), on: this.on, vol: this.vol, state: this.ctx ? this.ctx.state : 'none', playing: this.live.size, ambient: !!this.amb }; },
+  status() { return { total: typeof SFX_DATA === 'object' && SFX_DATA ? Object.keys(SFX_DATA).length : 0, loaded: Object.keys(this.buf).length, failed: this.fail.concat(this.fileErr ? [this.fileErr] : []), on: this.on, vol: this.vol, state: this.ctx ? this.ctx.state : 'none', playing: this.live.size, ambient: !!this.amb }; },
   ready() { return !!this.ctx && (this.ctx.state === 'running' || this.susp); },
   rec(k, v = .9, at = 0, rate = 1) { if (!this.ready()) return null; const c = this.ctx, b = this.buf[k]; if (this.live.size >= 40 && k !== 'nature') return null;
-    if (!b) { const d = this.dec[k]; if (d) { const t0 = c.currentTime; d.then(bb => { if (!bb) return; const late = c.currentTime - t0; if (late < at + .35) this.rec(k, v, Math.max(0, at - late), rate); }); } else if (!this.fail.includes(k)) { this.fail.push(k); console.warn('رايات: عينة صوت غير موجودة', k); } return null; }
+    if (!b) { const d = this.dec[k]; if (d) { const t0 = c.currentTime; d.then(bb => { if (!bb) return; const late = c.currentTime - t0; if (late < at + .35) this.rec(k, v, Math.max(0, at - late), rate); }); } else if (this.split() && (typeof SFX_DATA !== 'object' || !SFX_DATA)) { /* ملف الأصوات ما زال يُحمَّل */ } else if (!this.fail.includes(k)) { this.fail.push(k); console.warn('رايات: عينة صوت غير موجودة', k); } return null; }
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(this.master); s.start(c.currentTime + Math.max(0, at)); this.live.add(s); s.onended = () => this.live.delete(s); if (this.hist) this.hist.push({ k, at: +(c.currentTime + Math.max(0, at)).toFixed(2) }); return s; },
-  ambient() { if (!this.ready() || this.amb) return; const start = () => { if (this.amb || !this.buf.nature) return; const s = this.rec('nature', .16); if (s) { s.loop = true; this.live.delete(s); this.amb = s; } }; if (this.buf.nature) start(); else if (this.dec.nature) this.dec.nature.then(start); },
+  ambient() { this.wantAmb = true; if (!this.ready() || this.amb) return; const start = () => { if (this.amb || !this.buf.nature) return; const s = this.rec('nature', .16); if (s) { s.loop = true; this.live.delete(s); this.amb = s; } }; if (this.buf.nature) start(); else if (this.dec.nature) this.dec.nature.then(start); },
   // إيقاف كل الأصوات الجارية والمجدولة (عند التخطي) ما عدا الخلفية
   stopAll() { this.live.forEach(s => { try { s.stop(); } catch (e) { } }); this.live.clear(); },
   // الإيقاف المؤقت: يتجمد زمن الصوت مع زمن المشهد، فتبقى الأصوات المجدولة متزامنة عند الاستئناف

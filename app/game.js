@@ -12,6 +12,9 @@
   // القيمة = نسبة اختيار الدرجة 3 (والباقي درجة 2). اعتمده المستخدم 11 نوفمبر.
   const PH_HARD = { opening: .25, expansion: .3, friction: .4, war: .5, siege: .7, final: .8, crown: .8 };
   const DUEL_D = 3, READ_S = 3; // ثلاث ثوانٍ للقراءة قبل أن يعمل الجرس
+  // الجرس العادل: أول ضغطة تصل تفتح مهلة قصيرة تُجمع فيها الضغطات، ثم يفوز صاحب أقل «زمن ضغط» (لا من وصلت ضغطته أولًا).
+  // BUZZ_WIN مدة المهلة، وBUZZ_COMP أقصى تأخر شبكة يُحتسب للجوال (فلا يستفيد من يدّعي زمنًا غير معقول).
+  const BUZZ_WIN = 400, BUZZ_COMP = 1000;
   // ذاكرة الأسئلة المعروضة عبر المسابقات (على حاسوب المشرف)، فلا يتكرر سؤال حتى تنفد أسئلة مستواه
   const SEEN_KEY = 'rayat.seen.v1', memSeen = { ids: [] };
   const seenLoad = () => { try { const ls = G.localStorage; if (ls) { const v = JSON.parse(ls.getItem(SEEN_KEY) || '[]'); if (Array.isArray(v)) return v; } } catch (e) { } return memSeen.ids; };
@@ -207,10 +210,21 @@
       if (D.kind === 'garrisonQ') { const q = this.pickQuestion(3, true); s.duel.q = { id: q.id, text: q.q, c: q.c, a: q.a }; s.q = s.duel.q; s.stage = 'gq'; this.setTimer(DUR.gq); this.changed(); return; }
       s.stage = 'predict'; this.setTimer(DUR.predict); this.changed(); }
     predict(pid, duelId, side) { const s = this.s, p = s.players[pid], D = s.duel; if (!D || D.id !== duelId || s.stage !== 'predict' || !p || [D.a, D.d, D.ally].includes(p.team) || !['a', 'd'].includes(side)) return; D.preds[pid] = side; this.changed(); }
-    duelQuestion() { const s = this.s, D = s.duel, q = this.pickQuestion(DUEL_D, true); D.q = { id: q.id, text: q.q, c: q.c, a: q.a }; D.buzz = null; D.tried = []; D.wrong = []; D.openAt = this.t() + READ_S * SEC; s.stage = 'buzz'; this.setTimer(DUR.buzz + READ_S); this.changed(); }
+    duelQuestion() { const s = this.s, D = s.duel, q = this.pickQuestion(DUEL_D, true); D.q = { id: q.id, text: q.q, c: q.c, a: q.a }; D.buzz = null; D.cand = null; D.until = 0; D.tried = []; D.wrong = []; D.openAt = this.t() + READ_S * SEC; s.stage = 'buzz'; this.setTimer(DUR.buzz + READ_S); this.changed(); }
     sideOf(team) { const D = this.s.duel; if (!D) return null; if (team === D.a || (D.ally != null && team === D.ally)) return 'a'; if (team === D.d) return 'd'; return null; }
-    buzz(pid, duelId) { const s = this.s, D = s.duel, p = s.players[pid]; if (!D || D.id !== duelId || s.stage !== 'buzz' || !p || this.t() < (D.openAt || 0)) return; const side = this.sideOf(p.team); if (!side || D.tried.includes(side) || D.buzz) return;
-      D.buzz = { pid, team: p.team, side, name: p.name, t: this.t() }; s.stage = 'judge'; this.setTimer(DUR.pick); this.changed(); }
+    buzz(pid, duelId, rt) { const s = this.s, D = s.duel, p = s.players[pid]; if (!D || D.id !== duelId || s.stage !== 'buzz' || !p || this.t() < (D.openAt || 0)) return; const side = this.sideOf(p.team); if (!side || D.tried.includes(side) || D.buzz) return;
+      if (this.buzzCand(D, pid, rt, { team: p.team, side, name: p.name })) return; // جوال أرسل زمن ضغطه: ينتظر المهلة مع غيره
+      this.buzzWin({ pid, team: p.team, side, name: p.name }); } // بلا زمن ضغط (زر المشرف، الفرق التجريبية): يُحسم فورًا كما كان
+    /* ضغطة جوال بزمنها: rt = كم مضى بين انفتاح الزر على ذلك الجوال وضغطه. المشرف لا يقبل زمنًا أقل مما يسمح به توقيته هو
+       (الضغطة وصلت بعد «lag» من انفتاح الجرس عنده، فزمن الضغط الحقيقي لا يزيد عنه، ولا ينقص عنه بأكثر من تأخر شبكة معقول). */
+    buzzCand(H, pid, rt, info) { if (typeof rt !== 'number' || !(rt >= 0)) return false; const t = this.t(), lag = Math.max(0, t - (H.openAt || t)), r = Math.max(Math.min(rt, lag), lag - BUZZ_COMP);
+      H.cand = H.cand || []; if (!H.cand.some(c => c.pid === pid)) { H.cand.push(Object.assign({ pid, r, at: t }, info)); if (!H.until) H.until = t + BUZZ_WIN; } return true; }
+    // انتهت المهلة (أو فُرض الحسم): يفوز أقل زمن ضغط، وعند التساوي الأسبق وصولًا
+    buzzDue(force) { const s = this.s, H = s.stage === 'buzz' ? s.duel : s.stage === 'tie' ? s.tie : null; if (!H || !H.cand || !H.cand.length || H.buzz) return false; if (!force && this.t() < H.until) return false;
+      const c = H.cand.slice().sort((a, b) => a.r - b.r || a.at - b.at)[0]; this.buzzWin(c); return true; }
+    buzzWin(c) { const s = this.s; if (s.stage === 'buzz') { const D = s.duel; D.buzz = { pid: c.pid, team: c.team, side: c.side, name: c.name, t: this.t() }; if (c.r != null) { D.buzz.rt = Math.round(c.r); D.buzz.of = D.cand ? D.cand.length : 1; } D.cand = null; D.until = 0; s.stage = 'judge'; }
+      else { const T = s.tie; T.buzz = { pid: c.pid, team: c.team, name: c.name }; if (c.r != null) { T.buzz.rt = Math.round(c.r); T.buzz.of = T.cand ? T.cand.length : 1; } T.cand = null; T.until = 0; }
+      this.setTimer(DUR.pick); this.changed(); }
     // المواجهة بالخيارات (طلب المستخدم 10 نوفمبر): من ضغط الجرس يختار من جواله ويُصحَّح آليًا، فلا يحكم المشرف.
     //  - صحيحة: نقطة لفريقه.  - خاطئة: ينتقل السؤال فورًا للفريق الآخر، وأول عضو فيه يختار.
     //  - أخطأ المهاجم ثم المدافع: ينفذ الهجوم (نقطة للمهاجم).  - أخطأ المدافع ثم المهاجم: سؤال جديد.  - انتهى الوقت بلا اختيار = خطأ.
@@ -268,15 +282,15 @@
     // ---------- التتويج ----------
     crown() { const s = this.s, S = this.S; if (!S.done && !S.tie) { const ph = RR().CFG.PHASES.findIndex(P => P.key === 'crown'); if (ph >= 0) RR().setPhase(S, ph); } /* أي طريق للتتويج يحسب الفائز أو الفاصلة أولًا */ if (S.tie) { s.stage = 'tie'; s.tie = { teams: S.tie.teams.slice(), pts: S.tie.pts.slice(), buzz: null, tried: [], q: null }; this.tieQuestion(); return; }
       s.winner = S.winner; s.stage = 'crown'; s.endedAt = this.t(); s.rank = RR().ranking(S); this.say(`${this.tn(s.winner)} يتوَّجون أبطالًا للجزيرة`, 'big'); s.deadline = 0; this.changed(); }
-    tieQuestion() { const s = this.s, q = this.pickQuestion(3, true); s.tie.q = { id: q.id, text: q.q, c: q.c, a: q.a }; s.tie.buzz = null; s.tie.tried = []; s.tie.wrong = []; s.tie.openAt = this.t() + READ_S * SEC; this.setTimer(DUR.buzz + READ_S); this.changed(); }
-    tieBuzz(pid) { const s = this.s, T = s.tie, p = s.players[pid]; if (s.stage !== 'tie' || !T || T.buzz || !p || this.t() < (T.openAt || 0) || !T.teams.includes(p.team) || T.tried.includes(p.team)) return; T.buzz = { pid, team: p.team, name: p.name }; this.setTimer(DUR.pick); this.changed(); }
+    tieQuestion() { const s = this.s, q = this.pickQuestion(3, true); s.tie.q = { id: q.id, text: q.q, c: q.c, a: q.a }; s.tie.buzz = null; s.tie.cand = null; s.tie.until = 0; s.tie.tried = []; s.tie.wrong = []; s.tie.openAt = this.t() + READ_S * SEC; this.setTimer(DUR.buzz + READ_S); this.changed(); }
+    tieBuzz(pid, rt) { const s = this.s, T = s.tie, p = s.players[pid]; if (s.stage !== 'tie' || !T || T.buzz || !p || this.t() < (T.openAt || 0) || !T.teams.includes(p.team) || T.tried.includes(p.team)) return; if (this.buzzCand(T, pid, rt, { team: p.team, name: p.name })) return; this.buzzWin({ pid, team: p.team, name: p.name }); }
     tiePick(pid, idx) { const s = this.s, T = s.tie; if (s.stage !== 'tie' || !T || !T.buzz || T.buzz.pid !== pid || !T.q) return; idx = +idx; if (!(idx >= 0 && idx < T.q.c.length) || (T.wrong || []).includes(idx)) return; if (idx !== T.q.a) (T.wrong = T.wrong || []).push(idx); this.tieJudge(idx === T.q.a); }
     tieJudge(ok) { const s = this.s, T = s.tie; if (!T || !T.buzz) return; const team = T.buzz.team;
       if (ok) { const w = RR().tiePoint(this.S, team); T.pts = this.S.tie ? this.S.tie.pts.slice() : T.pts.map((v, i) => T.teams[i] === team ? v + 1 : v); if (w != null) { s.tie = null; s.winner = w; s.stage = 'crown'; s.endedAt = this.t(); s.rank = RR().ranking(this.S); this.say(`${this.tn(w)} يحسمون المواجهة الفاصلة ويتوَّجون`, 'big'); this.changed(); return; } this.tieQuestion(); return; }
       T.tried.push(team); T.buzz = null; if (T.tried.length >= T.teams.length) this.tieQuestion(); else { this.setTimer(DUR.buzz2); this.changed(); } }
 
     // ---------- المؤقت ----------
-    tick() { const s = this.s; if (s.paused || !s.deadline || this.left() > 0) return;
+    tick() { const s = this.s; if (s.paused) return; if (this.buzzDue()) return; if (!s.deadline || this.left() > 0) return;
       switch (s.stage) {
         case 'phase': s.stage = 'scene'; s.afterScene = 'question'; this.sceneDone(); break;
         case 'question': this.reveal(); break;
@@ -284,13 +298,13 @@
         case 'orders': this.execute(); break;
         case 'scene': this.sceneDone(); break;
         case 'predict': this.duelQuestion(); break;
-        case 'buzz': { const D = s.duel; D.tried.push(...['a', 'd'].filter(x => !D.tried.includes(x))); this.duelPoint('d'); break; }
+        case 'buzz': { if (this.buzzDue(true)) break; const D = s.duel; D.tried.push(...['a', 'd'].filter(x => !D.tried.includes(x))); this.duelPoint('d'); break; }
         case 'judge': this.judge(false); break;
         case 'point': this.duelQuestion(); break;
         case 'gq': this.gqEnd(); break;
         case 'harvest': s.stage = 'scene'; s.afterScene = 'harvestDone'; this.sceneDone(); break;
         case 'bini': if (s.bini) { s.bini.running = false; s.deadline = 0; this.changed(); } break;
-        case 'tie': if (s.tie && s.tie.buzz) this.tieJudge(false); else this.tieQuestion(); break;
+        case 'tie': if (s.tie && s.tie.buzz) this.tieJudge(false); else if (!this.buzzDue(true)) this.tieQuestion(); break;
       } }
     // المشرف يتخطى المشهد/المؤقت الحالي
     skip() { const s = this.s; if (s.stage === 'scene' || s.stage === 'phase' || s.stage === 'harvest' || s.stage === 'reveal' || s.stage === 'point' || s.stage === 'predict') { s.deadline = this.t(); s.skipSeq = (s.skipSeq || 0) + 1; this.tick(); } else if (s.stage === 'question') this.reveal(); else if (s.stage === 'orders') this.execute(); }
@@ -329,7 +343,7 @@
   }
   // أثناء الإيقاف المؤقت لا يُقبل أي إجراء يغيّر مجرى اللعب (يُرفض في منطق اللعبة نفسه، لا في الأزرار فقط)
   ['answer', 'setOrders', 'setReady', 'suggest', 'predict', 'buzz', 'judge', 'pick', 'tiePick', 'dip', 'tieBuzz', 'tieJudge', 'skip', 'biniStart', 'biniTimer', 'biniWinner', 'biniCancel'].forEach(k => { const f = RayatGame.prototype[k]; RayatGame.prototype[k] = function (...a) { if (this.s.paused) { this.refused = (this.refused || 0) + 1; return; } return f.apply(this, a); }; });
-  RayatGame.DUR = DUR; RayatGame.LEVELS = LEVELS; RayatGame.RES_AR = RES_AR; RayatGame.UNIT_AR = UNIT_AR;
+  RayatGame.BUZZ_WIN = BUZZ_WIN; RayatGame.BUZZ_COMP = BUZZ_COMP; RayatGame.DUR = DUR; RayatGame.LEVELS = LEVELS; RayatGame.RES_AR = RES_AR; RayatGame.UNIT_AR = UNIT_AR;
   G.RayatGame = RayatGame;
   if (typeof module !== 'undefined') module.exports = RayatGame;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,10 +10,11 @@ const Display = {
     if (this.local) this.net = { label: () => ({ cls: 'on', t: 'العرض في نفس النافذة' }), heartbeat() { }, presence() { }, joinRoom() { } };
     else {
       this.net = new Net('display');
-      this.net.on('state', P => this.onState(P));
+      this.sync = new RayatSync.In({ out: P => this.onState(P), ask: n => this.net.presence({ rs: n }), accept: P => !!P.teams && !(this.code && P.code !== this.code && this.P) });
+      this.net.on('state', P => this.sync.full(P)); this.net.on('delta', D => this.sync.delta(D));
       this.net.on('caps', () => { if (this.code) this.join(this.code); });
       this.net.on('status', () => this.badge());
-      this.net.init(); this.net.presence({ r: 'd' });
+      this.net.init(); this.net.presence({ r: 'd' }); this.sync.start(); Wake.start(); SFX.prefetch();
       setInterval(() => this.net.heartbeat(), 3000);
     }
     this.overlay(); setInterval(() => this.tickUI(), 200);
@@ -21,7 +22,7 @@ const Display = {
     window.addEventListener('resize', () => { if (this.W) this.W.resize(innerWidth, innerHeight); this.fit(); });
     if (!this.local) setTimeout(() => { if (!this.P) this.askCode(); }, 4000);
   },
-  async join(code) { this.code = code; LS.set('rayat.displayCode', code); await this.net.joinRoom(code); this.net.presence({ r: 'd', c: code }); this.badge(); },
+  async join(code) { this.code = code; LS.set('rayat.displayCode', code); if (this.sync) this.sync.room(code); await this.net.joinRoom(code); this.net.presence({ r: 'd', c: code }); this.badge(); },
   overlay() { const o = document.createElement('div'); o.id = 'tapov'; o.style.cssText = 'position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(4,14,20,.94);cursor:pointer';
     o.innerHTML = '<div style="text-align:center"><div class="brand k" style="font-size:90px">رايـــات</div><div class="mut" style="margin-top:14px;font-size:20px">اضغط في أي مكان لتفعيل الصوت وملء الشاشة</div></div>';
     o.onclick = () => { SFX.unlock(); setTimeout(() => SFX.ambient(), 800); try { document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } o.remove(); }; this.root.appendChild(o);
@@ -57,7 +58,7 @@ const Display = {
     draw(); return W; },
   onState(P) {
     if (!P || !P.teams) return; if (this.code && P.code !== this.code && this.P) return; if (!this.code && P.code) this.join(P.code);
-    if (this.P && P.v < this.P.v && P.code === this.P.code && P.hs === this.P.hs) return;
+    /* الترتيب مضمون من طبقة التزامن (RayatSync.In) */
     const ask = $('#askcode'); if (ask) ask.remove();
     this.P = P; this.ensureWorld(P);
     if (P.tm) { this.endAt = performance.now() + P.tm.r; this.dur = P.tm.d || 1; } else this.endAt = 0;

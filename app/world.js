@@ -263,7 +263,8 @@
     function field(x, z, w, d, c, rot) { OBST.push({ k: 'حقل', x, z, r: Math.max(w, d) * .55 }); const g = new THREE.Group(); add(new THREE.Mesh(new THREE.BoxGeometry(w, .012, d), mat(c, { flatShading: false })), [0, .006, 0], { to: g, cast: false });
       for (let i = 1; i < 5; i++) add(new THREE.Mesh(new THREE.BoxGeometry(w * .94, .008, .006), mat(new THREE.Color(c).multiplyScalar(.82))), [0, .014, -d / 2 + i * d / 5], { to: g, cast: false });
       g.position.set(x, groundY(x, z) + .004, z); g.rotation.y = rot; scene.add(g); }
-    function rock(x, z, s = 1) { s *= SZ.tree; OBST.push({ k: 'صخرة', x, z, r: .07 * s }); const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.06 * s, 0), mat(rnd() > .5 ? '#a8a294' : '#c7c0ae')); m.scale.set(1.3, .75, 1.1); m.rotation.set(rnd(), rnd() * 6, rnd()); return add(m, [x, groundY(x, z) + .02 * s, z]); }
+    function rock(x, z, s = 1) { s *= SZ.tree; if (opt.yardInside) for (const o of OBST) { if (o.k !== 'ساحة') continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-4, need = o.r + .07 * s; if (d < need) { x = o.x + dx / d * need; z = o.z + dz / d * need; } } // (اختياري) الصخرة لا تقع في ساحة مسوّرة
+      OBST.push({ k: 'صخرة', x, z, r: .07 * s }); const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.06 * s, 0), mat(rnd() > .5 ? '#a8a294' : '#c7c0ae')); m.scale.set(1.3, .75, 1.1); m.rotation.set(rnd(), rnd() * 6, rnd()); return add(m, [x, groundY(x, z) + .02 * s, z]); }
     // سفينة صغيرة متقنة: بدن مدبّب المقدمة بحافة داكنة، وصارٍ وعارضة، وشراع مربع فوق رؤوس الطاقم، وراية صغيرة في القمة
     function boat(x, z, rot) { const g = new THREE.Group(); g.scale.setScalar(SZ.ship);
       const hullG = boat.G || (boat.G = (() => { const sh = new THREE.Shape(); sh.moveTo(-.12, -.045); sh.lineTo(.07, -.045); sh.quadraticCurveTo(.13, -.03, .15, 0); sh.quadraticCurveTo(.13, .03, .07, .045); sh.lineTo(-.12, .045); sh.quadraticCurveTo(-.135, 0, -.12, -.045);
@@ -306,8 +307,11 @@
       if (r.type === 'castle') { const q = SZ.keep; ring(x, z, y, .5 * q, .4 * q, 8, .2 * q, .055 * q, '#6f7d8b', .075 * q); tower(x, y, z, .13 * q, .62 * q, '#5f6d7b'); tower(x - .17 * q, y, z + .08 * q, .07 * q, .4 * q, '#6f7d8b'); tower(x + .17 * q, y, z + .08 * q, .07 * q, .4 * q, '#6f7d8b'); I.flagSpot = [x, z]; I.flagY = y + .62 * q + .14; I.flagH = (opt.seatFlagH ? opt.seatFlagH * 1.39 : 1.25) * SZ.flag; I.flagBig = 1.45 * SZ.flag; I.yard = [x, z]; }
     });
     // ساحة كل إقليم عادي: دائرة خالية نصف قطرها .17 تحجز للسور والبرج والحامية
-    M.regions.forEach(r => { const I = R[r.id]; if (I.flagSpot) return; const YR = .17 * SZ.house, YW = opt.yardInside ? .15 * SZ.house + .05 : 0, q = spot(I.x, I.z, 0, .32, YR, r.id, .02, 200, YW) || spot(I.x, I.z, .1, .75, YR * .9, r.id, .01, 300, YW) || spot(I.x, I.z, .1, .9, YR * .72, r.id, 0, 400, YW) || (YW && (spot(I.x, I.z, 0, .9, YR * .72, r.id, 0, 400, YW * .8) || spot(I.x, I.z, 0, .9, YR * .72, r.id, 0, 300))) || [I.x, I.z];
-      I.yard = q; I.flagSpot = [q[0] - .03 * SZ.house, q[1] + .02 * SZ.house]; I.flagH = .52 * SZ.flag; I.flagBig = SZ.flag; OBST.push({ k: 'ساحة', x: q[0], z: q[1], r: YR, soft: true }); });
+    // (اختياري، حرب الجيوش) ساحة الأرض تُختار أبعد ما يمكن عن القلعة والعواصم، ولا تقع خلف جبل يحجبها عن المشاهد
+    const yardFar = (I, r, YR, YW) => { if (!opt.yardInside) return null; const seats = M.regions.filter(q => q.type === 'castle' || q.type === 'capital').map(q => [R[q.id].x, R[q.id].z, q.type === 'castle' ? 1.6 : 1.05]); let best = null;
+      for (const rm of [.55, .95, 1.3]) { if (best) break; for (let i = 0; i < 14; i++) { const q = spot(I.x, I.z, 0, rm, YR + .07, r.id, .02, 50, YW); if (!q) continue; const dS = Math.min(1.1, ...seats.map(c => Math.hypot(q[0] - c[0], q[1] - c[1]) - c[2])), y = groundY(q[0], q[1]), hill = Math.max(0, ...[.35, .6, .85, 1.1].map(d => groundY(q[0], q[1] + d) - y)), side = Math.min(.9, ...seats.map(c => q[1] < c[1] && c[1] - q[1] < 2.6 ? Math.abs(q[0] - c[0]) : 9)), sc = dS * 2 + side * 2.2 - Math.hypot(q[0] - I.x, q[1] - I.z) * .5 - (hill > .22 ? 2 : 0); if (!best || sc > best.sc) best = { sc, q }; } } return best && best.q; };
+    M.regions.forEach(r => { const I = R[r.id]; if (I.flagSpot) return; const YR = .17 * SZ.house, YW = opt.yardInside ? .15 * SZ.house + .05 : 0, q = yardFar(I, r, YR, YW) || spot(I.x, I.z, 0, .32, YR, r.id, .02, 200, YW) || spot(I.x, I.z, .1, .75, YR * .9, r.id, .01, 300, YW) || spot(I.x, I.z, .1, .9, YR * .72, r.id, 0, 400, YW) || (YW && (spot(I.x, I.z, 0, .9, YR * .72, r.id, 0, 400, YW * .8) || spot(I.x, I.z, 0, .9, YR * .72, r.id, 0, 300))) || [I.x, I.z];
+      I.yard = q; I.flagSpot = [q[0] - .03 * SZ.house, q[1] + .02 * SZ.house]; I.flagH = .52 * SZ.flag; I.flagBig = SZ.flag; OBST.push({ k: 'ساحة', x: q[0], z: q[1], r: YR + (opt.yardInside ? .07 : 0), soft: true }); });
     M.regions.forEach(r => {
       const I = R[r.id], { x, z } = I;
       switch (r.type) {
@@ -343,7 +347,7 @@
         for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.BoxGeometry(.035, .022, .025), mat('#d8cfba')), [.08 + (i % 2) * .04, .011 + Math.floor(i / 2) * .022, .07], { to: g });
         const cr = new THREE.Group(); cr.position.set(-.08, 0, .07); g.add(cr); [-1, 1].forEach(k => { const leg = add(new THREE.Mesh(new THREE.BoxGeometry(.008, .19, .008), mat(C.wood)), [k * .03, .09, 0], { to: cr }); leg.rotation.z = -k * .16; });
         const boom = add(new THREE.Mesh(new THREE.BoxGeometry(.16, .008, .008), mat(C.wood)), [.05, .18, 0], { to: cr }); boom.rotation.z = -.25; add(new THREE.Mesh(new THREE.CylinderGeometry(.0015, .0015, .09, 4), mat('#3b2f25')), [.12, .125, 0], { to: cr, cast: false }); add(new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .02), mat('#d8cfba')), [.12, .07, 0], { to: cr }); }
-      if (lm === 'observatory') { let best = null, bh = -1; for (let k = 0; k < 60; k++) { const a = rnd() * 6.28, d = rnd() * .6 * K, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d * .8; if (regionAtW(x, z) !== r.id || coastDist(x, z) < .25 || hitObst(x, z, .08)) continue; const h = heightAt(x, z); if (h > bh) { bh = h; best = [x, z]; } } if (!best) return;
+      if (lm === 'observatory') { let best = null, bh = -1; for (let k = 0; k < 60; k++) { const a = rnd() * 6.28, d = rnd() * .6 * K, x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d * .8; if (regionAtW(x, z) !== r.id || coastDist(x, z) < .25 || hitObst(x, z, .08) || (opt.yardInside && OBST.some(o => o.k === 'ساحة' && Math.hypot(o.x - x, o.z - z) < o.r + .1))) continue; const h = heightAt(x, z); if (h > bh) { bh = h; best = [x, z]; } } if (!best) return;
         const [x, z] = best, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(q0); scene.add(g); OBST.push({ k: 'المرصد', x, z, r: .07 * q0 });
         add(new THREE.Mesh(new THREE.CylinderGeometry(.034, .042, .2, 14), mat(C.stone, { flatShading: false })), [0, .1, 0], { to: g }); add(new THREE.Mesh(new THREE.CylinderGeometry(.046, .046, .018, 14), mat(C.stone2)), [0, .205, 0], { to: g });
         add(new THREE.Mesh(new THREE.SphereGeometry(.038, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('#e9e4d6', { flatShading: false, metalness: .2 })), [0, .214, 0], { to: g });
@@ -388,11 +392,11 @@
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; scene.add(m); }
 
     // ---------- الأسماء ----------
-    function label(text, x, y, z, { size = 30, font = 'TSans', weight = 700, h = .03, sub, color = '#fff' } = {}) {
+    function label(text, x, y, z, { size = 30, font = 'TSans', weight = 700, h = .03, sub, color = '#fff', stroke = 'rgba(12,28,24,.55)', sw = 6 } = {}) {
       const dpr = 3, Hd = sub ? 92 : 64; const meas = document.createElement('canvas').getContext('2d'); meas.font = `${weight} ${size}px ${font}`; const Wd = Math.ceil(Math.max(meas.measureText(text).width, sub ? 120 : 0) + 40);
       const cv = document.createElement('canvas'); cv.width = Wd * dpr; cv.height = Hd * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-      const draw = (t, yy, f) => { g.font = f; g.lineJoin = 'round'; g.strokeStyle = 'rgba(12,28,24,.55)'; g.lineWidth = 6; g.strokeText(t, Wd / 2, yy); g.fillStyle = color; g.fillText(t, Wd / 2, yy); };
+      const draw = (t, yy, f) => { g.font = f; g.lineJoin = 'round'; g.strokeStyle = stroke; g.lineWidth = sw; g.strokeText(t, Wd / 2, yy); g.fillStyle = color; g.fillText(t, Wd / 2, yy); };
       draw(text, sub ? 34 : Hd / 2, `${weight} ${size}px ${font}`); if (sub) draw(sub, 70, `500 ${size * .55}px TSans`);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; tx.minFilter = THREE.LinearMipmapLinearFilter;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true, sizeAttenuation: false })); sp.center.set(.5, 1); sp.scale.set(h * Wd / Hd, h, 1); sp.position.set(x, y, z); sp.renderOrder = 10; sp.userData.tw = (Wd - 34) / Wd; scene.add(sp); return sp;

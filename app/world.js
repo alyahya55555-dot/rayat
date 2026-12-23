@@ -305,7 +305,7 @@
       if (r.type === 'castle') { const q = SZ.keep; ring(x, z, y, .5 * q, .4 * q, 8, .2 * q, .055 * q, '#6f7d8b', .075 * q); tower(x, y, z, .13 * q, .62 * q, '#5f6d7b'); tower(x - .17 * q, y, z + .08 * q, .07 * q, .4 * q, '#6f7d8b'); tower(x + .17 * q, y, z + .08 * q, .07 * q, .4 * q, '#6f7d8b'); I.flagSpot = [x, z]; I.flagY = y + .62 * q + .14; I.flagH = 1.25 * SZ.flag; I.flagBig = 1.45 * SZ.flag; I.yard = [x, z]; }
     });
     // ساحة كل إقليم عادي: دائرة خالية نصف قطرها .17 تحجز للسور والبرج والحامية
-    M.regions.forEach(r => { const I = R[r.id]; if (I.flagSpot) return; const YR = .17 * SZ.house, q = spot(I.x, I.z, 0, .32, YR, r.id, .02, 200) || spot(I.x, I.z, .1, .75, YR * .9, r.id, .01, 300) || spot(I.x, I.z, .1, .9, YR * .72, r.id, 0, 400) || [I.x, I.z];
+    M.regions.forEach(r => { const I = R[r.id]; if (I.flagSpot) return; const YR = .17 * SZ.house * (opt.yardScale || 1), q = spot(I.x, I.z, 0, .32, YR, r.id, .02, 200) || spot(I.x, I.z, .1, .75, YR * .9, r.id, .01, 300) || spot(I.x, I.z, .1, .9, YR * .72, r.id, 0, 400) || [I.x, I.z];
       I.yard = q; I.flagSpot = [q[0] - .03 * SZ.house, q[1] + .02 * SZ.house]; I.flagH = .52 * SZ.flag; I.flagBig = SZ.flag; OBST.push({ k: 'ساحة', x: q[0], z: q[1], r: YR, soft: true }); });
     M.regions.forEach(r => {
       const I = R[r.id], { x, z } = I;
@@ -327,7 +327,7 @@
       }
     });
     // ---------- المعالم الأربعة بمجسّمات مميزة (أكبر بـ15٪): منجم الذهب، المحجر الكبير، المرصد، والميناء (رصيفه وسفنه أعلاه) ----------
-    const LMK = (() => { try { return G.RayatRules.setup(M, TEAMS.map(t => ({ name: t.name, color: t.color }))).regions.map(x => x.landmark); } catch (e) { return []; } })();
+    const LMK = opt.landmarks || (() => { try { return G.RayatRules.setup(M, TEAMS.map(t => ({ name: t.name, color: t.color }))).regions.map(x => x.landmark); } catch (e) { return []; } })();
     M.regions.forEach(r => { r.lm = LMK[r.id] || null; });
     M.regions.forEach(r => { const lm = r.lm; if (!lm || lm === 'port') return; const I = R[r.id], q0 = SZ.keep;
       if (lm === 'goldmine') { const q = spot(I.x, I.z, .1, .45, .11 * q0, r.id) || spot(I.x, I.z, 0, .7, .09 * q0, r.id); if (!q) return; const [x, z] = q, y = groundY(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = faceTo(x, z, I.x, I.z); g.scale.setScalar(q0); scene.add(g); OBST.push({ k: 'منجم الذهب', x, z, r: .11 * q0 });
@@ -410,12 +410,12 @@
     function labelsOpacity(v, except) { lblMaster = v; lblExcept = except; }
     const _lp = new THREE.Vector3();
     function declutter(dt) { const el = renderer.domElement, Wp = el.clientWidth || W.vw || 1280, Hp = el.clientHeight || W.vh || 720, P5 = camera.projectionMatrix.elements[5], pad = 5;
-      const acc = W.reserved.map(r => ({ x0: r.x0 - pad, y0: r.y0 - pad, x1: r.x1 + pad, y1: r.y1 + pad }));
+      const acc = (W.reservedFn ? W.reserved.concat(W.reservedFn()) : W.reserved).map(r => ({ x0: r.x0 - pad, y0: r.y0 - pad, x1: r.x1 + pad, y1: r.y1 + pad }));
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const L = Object.values(labels).map(l => { _lp.copy(l.position).project(camera); const x = (_lp.x * .5 + .5) * Wp, y = (-_lp.y * .5 + .5) * Hp, h = l.scale.y * P5 * .5 * Hp, w = l.scale.x * P5 * .5 * Hp * (l.userData.tw || .8);
         return { l, ok: _lp.z > -1 && _lp.z < 1, r: { x0: x - w / 2, x1: x + w / 2, y0: y + h * .12, y1: y + h * .88 }, p: l.userData.pri || 1, y }; });
       L.sort((a, b) => b.p - a.p || b.y - a.y); lblShown = [];
-      L.forEach(it => { const r = it.r; let vis = it.ok && lblMaster > 0 && it.l.userData.reg !== lblExcept && r.x0 > 4 && r.x1 < Wp - 4 && r.y0 > 4 && r.y1 < Hp - 4 && !acc.some(a => hit(a, r));
+      L.forEach(it => { const r = it.r; let vis = it.ok && (!W.labelFilter || W.labelFilter(it.l)) && lblMaster > 0 && it.l.userData.reg !== lblExcept && r.x0 > 4 && r.x1 < Wp - 4 && r.y0 > 4 && r.y1 < Hp - 4 && !acc.some(a => hit(a, r));
         if (vis) { acc.push(r); lblShown.push({ id: it.l.userData.reg, ...r }); } const t = vis ? lblMaster : 0, m = it.l.material; m.opacity += (t - m.opacity) * Math.min(1, dt * 7); if (Math.abs(m.opacity - t) < .01) m.opacity = t; it.l.visible = m.opacity > .01; }); }
     W.labelRects = () => lblShown.slice();
 
@@ -718,7 +718,7 @@
     function placeFlag(id, o, lift = 1) { const I = R[id]; if (I.flag) { dropFlag(I.flag); I.flag = null; } if (o == null) return null;
       const [fx, fz] = I.flagSpot; I.flag = makeFlag(fx, fz, o, I.flagH, I.flagBig, I.flagY); I.flag.lift = lift; return I.flag; }
     function fortGroup(id) { // سور صغير حول الساحة
-      const I = R[id], [x, z] = I.yard, y = groundY(x, z), q = SZ.house, g = ring(x, z, y, .15 * q, .13 * q, 6, .06 * q, .022 * q, '#8a8f99', .026 * q, scene, false); return g; }
+      const I = R[id], [x, z] = I.yard, y = groundY(x, z), q = SZ.house * (opt.fortScale || 1), g = ring(x, z, y, .15 * q, .13 * q, 6, .06 * q, .022 * q, '#8a8f99', .026 * q, scene, false); return g; }
     function towerGroup(id) { const I = R[id], [x, z] = I.yard, tx = x + .07 * SZ.house, tz = z - .05 * SZ.house, y = groundY(tx, tz), g = new THREE.Group(); g.position.set(tx, y, tz); g.scale.setScalar(SZ.house); scene.add(g);
       const t = tower(0, 0, 0, .028, .2, '#7a5236', g, false); const man = soldier(I.owner ?? 0); scene.remove(man); man.scale.setScalar(.9); man.position.set(0, .2 + .03, 0); g.add(man);
       const tc = torch(tx, y + .3 * SZ.house, tz, .8 * SZ.house); tc.always = true; g.userData = { t, man, tc }; return g; }
@@ -1085,6 +1085,9 @@
       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.k === b.k && (a.k === 'حقل' || a.k === 'صخرة' || a.k === 'برج')) continue; const dd = Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r; if (dd < 0) bad.push([a.k, b.k, +dd.toFixed(3)]); }
       return { n: bad.length, first: bad.slice(0, 8), houses: L.filter(o => o.k === 'بيت').length }; };
     W.hits = []; W.R = R; W.findPath = findPath; W.navalPlan = navalPlan; W.onLand = onLand; W.seaRoute = seaRoute; W.regionAtW = regionAtW; W.coastDist = coastDist; W.OBST = OBST; W.TREES = TREES; W.groundY = groundY; W.at = at;
+    // عُدّة للأنماط الأخرى (حرب الجيوش): أدوات هذا العالم نفسها كما هي، ولا يتغير بها شيء في رايات
+    W.kit = { opt, THREE, V, P, K, SZ, UNIT_S, C, R, M, TEAMS, scene, camera, renderer, U, groundY, coastDist, hitObst, onLand, regionAtW, OBST, TREES, mat, tm, SMT, geo, cyl, sph, box, mesh, soldier, rider, catapult, animUnit, disposeUnit, puff, label, labels, labelsOpacity,
+      camTo, camFollow, camNow, overview, sideView, nearView, clearView, run, wait, actors, sceneDone, crossing, muster, placeColumn, spacing, findPath, curve, wallFront, freeNear, placeFlag, dropFlag, flags, setFort, setTint, buildBorders, makeLabel, spreadSlot, torch, torches, RING, SPEED, lerp, clamp, ease, seg, glide, mkRnd };
     W.resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     // البداية: أصحاب العواصم
     M.regions.forEach(r => makeLabel(r));

@@ -27,13 +27,13 @@ const snap = S => JSON.parse(JSON.stringify({ regions: S.regions, teams: S.teams
   if (scen === 'all' || scen === 'overview') {
     await p.evaluate(h => DEV.hud(h), hudMonth); await shot('a1-island');
     // عن قرب: أرض مسوّرة بجيشها، وأرض بلا سور، والعاصمة، والقلعة. الراية والرقم داخل اللقطة، ولا اسم إلا اسم الأرض نفسها
-    const near = async (id, name, d = 1) => { await p.evaluate(([id, d]) => { const k = DEV.W.kit, C = DEV.A.campOf(id), [x, z] = C.c, y = k.groundY(x, z), s = C.big === 2 ? 2.1 : C.big ? 1.45 : 1; DEV.A.showNames([id]); const bp = DEV.A.badgePos(id), cam = k.camera.clone(), v = k.V(0, 0, 0), lo = C.slots.reduce((a, q) => q[1] > a[1] ? q : a, C.slots[0]); let dd = d, lift = 0, pos, look;
+    const near = async (id, name, d = 1, hi = false) => { await p.evaluate(([id, d, hi]) => { const k = DEV.W.kit, C = DEV.A.campOf(id), [x, z] = C.c, y = k.groundY(x, z), s = C.big === 2 ? 2.1 : C.big ? 1.45 : 1; DEV.A.showNames([id]); const bp = DEV.A.badgePos(id), cam = k.camera.clone(), v = k.V(0, 0, 0), lo = C.slots.reduce((a, q) => q[1] > a[1] ? q : a, C.slots[0]); let dd = d, lift = 0, pos, look;
       // اللقطة تجمع الصفوف والراية والرقم فوقها
-      for (let i = 0; i < 16; i++) { pos = k.V(x + .35 * s * dd, y + 1.75 * s * dd, z + 2.5 * s * dd); look = k.V(x, y + .3 * s + lift, z + .12 * s); cam.position.copy(pos); cam.lookAt(look); cam.updateMatrixWorld(true); const ty = bp ? v.copy(bp).project(cam).y : 0, by = v.set(lo[0], k.groundY(lo[0], lo[1]), lo[1]).project(cam).y; if (ty < .74 && by > -.72) break; if (ty >= .74 && by > -.6) lift += .07 * s; else dd *= 1.06; }
-      k.camTo({ pos, look }, .01); }, [id, d]); await step(.4); await shot(name); };
+      for (let i = 0; i < 16; i++) { pos = hi ? k.V(x + .25 * s * dd, y + 2.55 * s * dd, z + 1.93 * s * dd) : k.V(x + .35 * s * dd, y + 1.75 * s * dd, z + 2.5 * s * dd); /* hi: بزاوية اللقطة العامة نفسها */ look = k.V(x, y + .3 * s + lift, z + .12 * s); cam.position.copy(pos); cam.lookAt(look); cam.updateMatrixWorld(true); const ty = bp ? v.copy(bp).project(cam).y : 0, by = v.set(lo[0], k.groundY(lo[0], lo[1]), lo[1]).project(cam).y; if (ty < .74 && by > -.72) break; if (ty >= .74 && by > -.6) lift += .07 * s; else dd *= 1.06; }
+      k.camTo({ pos, look }, .01); }, [id, d, hi]); await step(.4); await shot(name); };
     await p.evaluate(() => DEV.hud(''));
     const walled = S.regions.filter(r => r.owner != null && r.type !== 'capital' && r.type !== 'castle' && r.wall && r.army >= 10)[+process.env.PICK || 0]; if (walled) await near(walled.id, 'a2-camp');
-    await near(F.id, 'a2b-camp-open'); await near(S.teams[+process.env.CAP || 1].cap, 'a3-capital'); await near(S.regions.find(r => r.type === 'castle').id, 'a4-castle');
+    await near(F.id, 'a2b-camp-open'); await near(S.teams[+process.env.CAP || 1].cap, 'a3-capital'); await near(S.regions.find(r => r.type === 'castle').id, 'a4-castle', 1, true);
     await p.evaluate(() => { DEV.A.showNames([]); DEV.W.overview(.01); }); await step(.5);
   }
   // جولة حقيقية: صاحب الحصار يهاجم، والقادة الآليون يقررون للباقين، ثم تنكشف القرارات

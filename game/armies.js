@@ -6,7 +6,7 @@
 
   // ---------- الأرقام (تُضبط بالمحاكاة: game/armies-sim.js) ----------
   const CFG = {
-    START_GOLD: 6, CAP_ARMY: 8, START_LANDS: 2, START_ARMY: 2, SETTLE_ARMY: 1,
+    START_GOLD: 6, CAP_ARMY: 8, START_LANDS: 2, START_ARMY: 3, SETTLE_ARMY: 3,
     POW: 4,                 // قوة الضربة: ما يسقط من الخصم إذا أجاب الفريق كله صحيحًا
     CAT_POW: 2,             // المنجنيق يزيد ضربة جيش أرضه (هجومًا ودفاعًا)
     WALL: .5,               // السور ينصّف الضربة على أرضه
@@ -15,16 +15,17 @@
     PANIC: .5, PANIC_LOSS: 1, // الخطأ له ثمن: من أصاب أقل من نصفه خسر جنديًا من عنده
     GOLD_Q: 3,              // ذهب السؤال إذا أجاب الفريق كله صحيحًا
     CHARGE_MULT: 2,         // الشاحن ذهبه مضاعف
-    CHARGE_PERFECT: 2,      // شحن بلا خطأ في أسئلة الجولة كلها: زيادة
     ATTACK_GOLD: 0,         // نصيب المحارب من ذهب السؤال (إجاباته ضربات)
-    PRICE: { sol: 2, wall: 6, cat: 8 }, DELTA: { sol: 1, wall: 2, cat: 3 }, // السعر الأساسي، ومقدار ما يغيّره التاجر
+    PRICE: { sol: 2, wall: 4, cat: 8 }, DELTA: { sol: 1, wall: 1, cat: 2 }, // السعر الأساسي، ومقدار ما يغيّره التاجر
     QUARRY_WALL: .5,        // صاحب المحجر الكبير يبني السور بنصف ثمنه
     BUY_MAX: 6,             // أقصى ما يُجنَّد في الجولة
+    CAP: { land: 12, city: 16, castle: 16 }, // سعة الأرض من الجنود (لا شراء ولا نقل ولا مدد فوقها)
     MIN_ATTACK: 3,          // الهجوم من أرض فيها 3 جنود فأكثر، ويبقى فيها حارس
     MOVES: 2,               // نقلتان في الجولة بين أرضين متجاورتين
     REINF_BASE: 2, REINF_PER: 1, REINF_AID: 2, // المدد الشهري: 2 + جندي عن كل أرض، وأقل الفرق أرضًا يُزاد
-    NEUTRAL: { landmark: 3, isle: 2, castle: 12 }, NEUTRAL_P: .5, CASTLE_P: .6, // الحاميات المحايدة وإصابتها الثابتة
+    NEUTRAL: { landmark: 3, port: 0, isle: 2, castle: 8 }, NEUTRAL_P: .5, CASTLE_P: .6, // الحاميات المحايدة وإصابتها الثابتة
     SPOILS: 2,              // غنيمة الفتح ذهبًا
+    RECRUIT: 2,             // أهل الأرض المفتوحة ينضمون للفاتح جنودًا فيها
     POINTS: { castle: 4, capital: 2 },
     INCOME: { goldmine: 2, castle: 2 }, // ذهب كل جولة لصاحب المنجم وصاحب القلعة
     LOOT: .5,               // من يأخذ عاصمة يغنم نصف خزينة صاحبها
@@ -34,7 +35,7 @@
     MONTHS: [
       { key: 'settle', name: 'الاستيطان', min: 8, unlock: ['expand', 'sol', 'charge', 'move'] },
       { key: 'march', name: 'الزحف', min: 12, unlock: ['attack', 'wall'] },
-      { key: 'siege', name: 'الحصار', min: 14, unlock: ['cat', 'sea'] },
+      { key: 'siege', name: 'الحصار', min: 14, unlock: ['cat', 'sea', 'castle'] },
       { key: 'capitals', name: 'سقوط العواصم', min: 14, unlock: ['capital'] },
       { key: 'final', name: 'الحسم', min: 8, unlock: ['final'] },
       { key: 'crown', name: 'التتويج', min: 4, unlock: [] }
@@ -52,6 +53,7 @@
   const pts = r => r.type === 'castle' ? CFG.POINTS.castle : r.city ? CFG.POINTS.capital : 1;
   const score = (S, t) => S.regions.reduce((a, r) => a + (r.owner === t ? pts(r) : 0), 0);
   const soldiers = (S, t) => lands(S, t).reduce((a, r) => a + r.army, 0);
+  const capOf = r => r.type === 'castle' ? CFG.CAP.castle : r.city ? CFG.CAP.city : CFG.CAP.land;
   function hop(S, a, b) { if (a === b) return 0; const seen = new Set([a]); let fr = [a], d = 0; while (fr.length) { d++; const nx = []; for (const x of fr) for (const y of S.regions[x].nb) { if (y === b) return d; if (!seen.has(y)) { seen.add(y); nx.push(y); } } fr = nx; } return 99; }
 
   // ---------- البداية ----------
@@ -77,7 +79,7 @@
     pickLm(['quarry', 'mine', 'village'], 'observatory');
     regions.filter(r => r.type === 'port' && r.owner == null).forEach(r => { r.landmark = 'port'; });
     // الحاميات المحايدة: القلعة بسورها، والمعالم
-    regions.forEach(r => { if (r.owner != null) return; if (r.type === 'castle') { r.army = CFG.NEUTRAL.castle; r.wall = true; } else if (r.landmark) r.army = CFG.NEUTRAL.landmark; else if (r.land) r.army = CFG.NEUTRAL.isle; });
+    regions.forEach(r => { if (r.owner != null) return; if (r.type === 'castle') { r.army = CFG.NEUTRAL.castle; r.wall = true; } else if (r.landmark === 'port') r.army = CFG.NEUTRAL.port; else if (r.landmark) r.army = CFG.NEUTRAL.landmark; else if (r.land) r.army = CFG.NEUTRAL.isle; });
     log(S, { t: 'start', teams: S.teams.length });
     return S;
   }
@@ -102,6 +104,7 @@
       if (b.k === 'sol') {
         const n = b.n | 0; if (n < 1) return fail('عدد غير صحيح'); if (!unlocked(S, 'sol')) return fail('التجنيد لم ينفتح');
         if (st.sol + n > CFG.BUY_MAX) return fail('أقصى التجنيد في الجولة ' + CFG.BUY_MAX);
+        if (A(b.r) + n > capOf(r)) return fail('الأرض لا تسع أكثر من ' + capOf(r));
         const c = priceOf(S, t, 'sol') * n; if (c > st.gold) return fail('الذهب لا يكفي'); st.gold -= c; st.sol += n; st.army[b.r] = A(b.r) + n;
       } else if (b.k === 'wall' || b.k === 'cat') {
         if (!unlocked(S, b.k)) return fail(b.k === 'wall' ? 'الأسوار لم تنفتح' : 'المنجنيق لم ينفتح');
@@ -115,6 +118,7 @@
       if (!own(m.from) || !own(m.to) || m.from === m.to) return fail('النقل بين أراضيك');
       if (!S.regions[m.from].nb.includes(m.to)) return fail('النقل إلى أرض مجاورة');
       if (n < 1 || A(m.from) - n < 1) return fail('يبقى في الأرض حارس');
+      if (A(m.to) + n > capOf(S.regions[m.to])) return fail('الأرض لا تسع أكثر من ' + capOf(S.regions[m.to]));
       st.army[m.from] = A(m.from) - n; st.army[m.to] = A(m.to) + n;
     }
     st.A = A; return st;
@@ -128,6 +132,7 @@
     if ((A ? A(from) : F.army) < CFG.MIN_ATTACK) return 'الهجوم من أرض فيها ' + CFG.MIN_ATTACK + ' جنود فأكثر';
     if (sea) { if (!unlocked(S, 'sea')) return 'الإنزال البحري لم ينفتح'; if (F.landmark !== 'port') return 'الإبحار من الميناء'; if (!X.coast) return 'ليست على الساحل'; }
     else if (!F.nb.includes(to)) return 'ليست مجاورة';
+    if (X.type === 'castle' && !unlocked(S, 'castle')) return 'القلعة تنفتح في شهر الحصار';
     if (X.owner != null) { if (lands(S, X.owner).length === 1) return 'المعقل الأخير لا يسقط'; if (isSeat(S, X) && !unlocked(S, 'capital')) return 'العواصم لم تنفتح'; }
     return null;
   }
@@ -141,7 +146,7 @@
   // كل ما يجوز للفريق الآن (للجوال وللمحاكاة)، بعد احتساب ما اختاره من شراء ونقل
   function options(S, t, P = {}) {
     const st = project(S, t, P), A = st.A || (id => S.regions[id].army), mine = lands(S, t), out = { gold: st.gold, err: st.err, expand: [], attack: [], price: { sol: priceOf(S, t, 'sol'), wall: priceOf(S, t, 'wall'), cat: priceOf(S, t, 'cat') },
-      solLeft: CFG.BUY_MAX - st.sol, movesLeft: CFG.MOVES - st.moves, can: { sol: unlocked(S, 'sol'), wall: unlocked(S, 'wall'), cat: unlocked(S, 'cat'), move: unlocked(S, 'move'), attack: unlocked(S, 'attack'), sea: unlocked(S, 'sea'), capital: unlocked(S, 'capital') } };
+      solLeft: CFG.BUY_MAX - st.sol, movesLeft: CFG.MOVES - st.moves, can: { sol: unlocked(S, 'sol'), wall: unlocked(S, 'wall'), cat: unlocked(S, 'cat'), move: unlocked(S, 'move'), attack: unlocked(S, 'attack'), sea: unlocked(S, 'sea'), castle: unlocked(S, 'castle'), capital: unlocked(S, 'capital') } };
     S.regions.forEach(r => { if (canExpand(S, t, r.id)) out.expand.push(r.id); });
     mine.forEach(F => { if (A(F.id) < CFG.MIN_ATTACK) return;
       F.nb.forEach(j => { if (!attackBlock(S, t, F.id, j, false, A)) out.attack.push({ from: F.id, to: j }); });
@@ -150,7 +155,7 @@
   }
 
   // ---------- الجولة ----------
-  function startRound(S) { if (S.done) throw new Error('انتهت المسابقة'); if (S.round) throw new Error('الجولة جارية'); S.round = { stage: 'decide', plans: {}, battles: [], q: 0, nQ: 0, perfect: {} }; log(S, { t: 'round' }); return S.round; }
+  function startRound(S) { if (S.done) throw new Error('انتهت المسابقة'); if (S.round) throw new Error('الجولة جارية'); S.round = { stage: 'decide', plans: {}, battles: [], q: 0, nQ: 0 }; log(S, { t: 'round' }); return S.round; }
   function plan(S, t, P) {
     const R = S.round; if (!R || R.stage !== 'decide') throw new Error('ليس وقت القرار');
     const e = validate(S, t, P); if (e) throw new Error(e);
@@ -182,7 +187,7 @@
     atks.forEach((a, i) => { if (used.has(i)) return; const j = atks.findIndex((b, k) => k !== i && !used.has(k) && b.from === a.to && b.to === a.from); if (j < 0) return; used.add(i); used.add(j); R.battles.push({ id: id++, kind: 'field', at: [a.from, a.to], sides: [a, atks[j]], done: false, out: null }); });
     const byTo = {}; atks.forEach((a, i) => { if (!used.has(i)) (byTo[a.to] = byTo[a.to] || []).push(a); });
     Object.keys(byTo).map(Number).sort((a, b) => a - b).forEach(to => R.battles.push({ id: id++, kind: 'land', to, def: S.regions[to].owner, def0: S.regions[to].army, sides: byTo[to], done: false, out: null }));
-    S.teams.forEach(T => { const a = R.plans[T.id].act; if (a.k === 'charge') { T.stats.charges++; R.perfect[T.id] = true; } });
+    S.teams.forEach(T => { const a = R.plans[T.id].act; if (a.k === 'charge') T.stats.charges++; });
     R.stage = R.battles.length ? 'battle' : 'quiet'; R.nQ = R.battles.length ? CFG.QUESTIONS : CFG.QUIET_QUESTIONS; R.q = 0;
     log(S, { t: 'reveal', acts: S.teams.map(T => R.plans[T.id].act), battles: R.battles.map(B => ({ id: B.id, kind: B.kind, to: B.to, at: B.at, sides: B.sides.map(s => ({ team: s.team, from: s.from, n: s.n, sea: s.sea })) })) });
     return R;
@@ -192,22 +197,23 @@
   function conquer(S, t, r, n) {
     const d = r.owner, T = S.teams[t], e = { t: 'conquer', team: t, from: d, r: r.id, army: n };
     const seat = d != null && S.teams[d].cap === r.id;
+    if (r.army > 0) { e.guard = r.army; if (d != null) S.teams[d].stats.fell += r.army; } // حرّاس أرضٍ فني جيشها في الميدان يسقطون معها
     if (r.wall) { r.wall = false; T.gold += CFG.SALVAGE; e.salvage = CFG.SALVAGE; }
     if (r.cat) e.cat = true;
-    r.owner = t; r.army = n; T.stats.wins++; if (CFG.SPOILS) { T.gold += CFG.SPOILS; T.stats.gold += CFG.SPOILS; e.spoils = CFG.SPOILS; }
+    r.owner = t; r.army = Math.max(n, Math.min(capOf(r), n + CFG.RECRUIT)); if (CFG.RECRUIT) e.recruit = r.army - n; T.stats.wins++; if (CFG.SPOILS) { T.gold += CFG.SPOILS; T.stats.gold += CFG.SPOILS; e.spoils = CFG.SPOILS; }
     if (d != null) { const D = S.teams[d]; D.stats.lost++;
       if (seat) { const c = lands(S, d).sort((x, y) => y.army - x.army || x.id - y.id)[0], loot = Math.floor(D.gold * CFG.LOOT); D.gold -= loot; T.gold += loot; D.cap = c.id; r.oldCap = d; D.stats.capLost++; T.stats.capTaken++; e.capital = { of: d, to: c.id, loot }; } }
     log(S, e); return e;
   }
   const powOf = (S, cat, extra, fin) => (CFG.POW + (cat ? CFG.CAT_POW : 0) + (extra || 0)) * fin;
-  const hitOf = (pow, p, army, wall) => Math.min(army, Math.round(pow * p * (wall ? CFG.WALL : 1))); // الجيش لا يُسقط أكثر من عدده
+  const hitOf = (pow, p, wall) => Math.round(pow * p * (wall ? CFG.WALL : 1)); // الضربة بالمعرفة لا بعدد الجيش
 
   // معركة على أرض: مهاجم أو أكثر على حامية الأرض
   function stepLand(S, B, p, fin) {
     const r = S.regions[B.to], d = r.owner, live = B.sides.filter(s => s.n > 0 && !s.out), o = { id: B.id, kind: 'land', to: B.to, def: d };
     const obs = d != null && (r.landmark === 'observatory' || r.nb.some(j => S.regions[j].owner === d && S.regions[j].landmark === 'observatory')) ? CFG.OBS_POW : 0;
-    const pD = d == null ? (r.type === 'castle' ? CFG.CASTLE_P : CFG.NEUTRAL_P) : p(d), sD = hitOf(powOf(S, r.cat, obs, fin), pD, r.army);
-    const hits = live.map(s => hitOf(powOf(S, s.cat, 0, fin), p(s.team), s.n, r.wall));
+    const pD = d == null ? (r.type === 'castle' ? CFG.CASTLE_P : CFG.NEUTRAL_P) : p(d), sD = hitOf(powOf(S, r.cat, obs, fin), pD);
+    const hits = live.map(s => hitOf(powOf(S, s.cat, 0, fin), p(s.team), r.wall));
     const ord = live.map((_, i) => i).sort((a, b) => live[b].n - live[a].n || a - b), share = live.map(() => Math.floor(sD / live.length)); for (let k = 0; k < sD % live.length; k++) share[ord[k]]++;
     const panD = d != null && pD < CFG.PANIC ? CFG.PANIC_LOSS : 0, defBefore = r.army;
     o.atk = live.map((s, i) => { const pan = p(s.team) < CFG.PANIC ? CFG.PANIC_LOSS : 0, before = s.n; s.lost = Math.min(s.n, share[i] + pan); s.n -= s.lost; s.hit = hits[i]; S.teams[s.team].stats.fell += s.lost; return { team: s.team, before, lost: s.lost, n: s.n, hit: hits[i], panic: pan > 0 }; });
@@ -217,7 +223,7 @@
     const alive = live.filter(s => s.n > 0);
     if (r.army <= 0) {
       const last = d != null && !canFall(S, r);
-      if (!alive.length || last) { r.army = 1; o.defN = 1; alive.forEach(s => retreat(S, s, 'held')); if (d != null) S.teams[d].stats.holds++; B.done = true; B.out = { t: 'held', last }; }
+      if (!alive.length || last) { r.army = 1; o.defN = 1; o.defLost = dl - 1; if (d != null) S.teams[d].stats.fell--; alive.forEach(s => retreat(S, s, 'held')); if (d != null) S.teams[d].stats.holds++; B.done = true; B.out = { t: 'held', last }; }
       else { const cnt = t => lands(S, t).length, w = alive.slice().sort((a, b) => b.n - a.n || b.hit - a.hit || cnt(a.team) - cnt(b.team) || a.team - b.team)[0]; alive.forEach(s => { if (s !== w) retreat(S, s, 'beaten'); });
         const e = conquer(S, w.team, r, w.n); w.n = 0; w.out = true; B.done = true; B.out = { t: 'conquer', team: w.team, capital: e.capital || null }; }
     } else if (!alive.length) { if (d != null) S.teams[d].stats.holds++; B.done = true; B.out = { t: 'repelled' }; }
@@ -225,7 +231,7 @@
   }
   // التقاء جيشين زحف كلٌّ منهما على أرض الآخر: معركة واحدة على الحد، ومن فني جيشه سقطت أرضه
   function stepField(S, B, p, fin) {
-    const [a, b] = B.sides, sa = hitOf(powOf(S, a.cat, 0, fin), p(a.team), a.n), sb = hitOf(powOf(S, b.cat, 0, fin), p(b.team), b.n), pa = p(a.team) < CFG.PANIC ? CFG.PANIC_LOSS : 0, pb = p(b.team) < CFG.PANIC ? CFG.PANIC_LOSS : 0;
+    const [a, b] = B.sides, sa = hitOf(powOf(S, a.cat, 0, fin), p(a.team)), sb = hitOf(powOf(S, b.cat, 0, fin), p(b.team)), pa = p(a.team) < CFG.PANIC ? CFG.PANIC_LOSS : 0, pb = p(b.team) < CFG.PANIC ? CFG.PANIC_LOSS : 0;
     const o = { id: B.id, kind: 'field', at: B.at, atk: [] };
     [[a, sb + pa, sa, pa], [b, sa + pb, sb, pb]].forEach(([s, loss, hit, pan]) => { const before = s.n; s.lost = Math.min(s.n, loss); s.n -= s.lost; s.hit = hit; S.teams[s.team].stats.fell += s.lost; o.atk.push({ team: s.team, before, lost: s.lost, n: s.n, hit, panic: pan > 0 }); });
     S.teams[a.team].stats.struck += b.lost; S.teams[b.team].stats.struck += a.lost;
@@ -243,7 +249,7 @@
     const fighting = new Set(); R.battles.forEach(B => { if (!B.done) B.sides.forEach(s => { if (s.n > 0 && !s.out) fighting.add(s.team); }); });
     const out = { t: 'ask', q: R.q, ratios: S.teams.map(T => p(T.id)), battles: [], gold: [] };
     R.battles.forEach(B => { if (!B.done) out.battles.push(B.kind === 'field' ? stepField(S, B, p, fin) : stepLand(S, B, p, fin)); });
-    S.teams.forEach(T => { const a = R.plans[T.id].act; let g = Math.round(CFG.GOLD_Q * p(T.id)); if (fighting.has(T.id)) g = Math.round(g * CFG.ATTACK_GOLD); else if (a.k === 'charge') g *= CFG.CHARGE_MULT; if (p(T.id) < 1) R.perfect[T.id] = false; T.gold += g; T.stats.gold += g; out.gold.push(g); });
+    S.teams.forEach(T => { const a = R.plans[T.id].act; let g = Math.round(CFG.GOLD_Q * p(T.id)); if (fighting.has(T.id)) g = Math.round(g * CFG.ATTACK_GOLD); else if (a.k === 'charge') g *= CFG.CHARGE_MULT; T.gold += g; T.stats.gold += g; out.gold.push(g); });
     R.q++; log(S, out); return out;
   }
   function withdraw(S, t) { // المهاجم يسحب جيشه قبل السؤال التالي
@@ -265,7 +271,6 @@
     R.battles.forEach(B => { if (B.done) return; B.sides.forEach(s => retreat(S, s, 'held')); B.done = true;
       if (B.kind === 'land') { const d = S.regions[B.to].owner; if (d != null) S.teams[d].stats.holds++; B.out = { t: 'held' }; } else B.out = { t: 'draw' };
       log(S, { t: 'battleEnd', id: B.id, kind: B.kind, to: B.to, out: B.out }); });
-    S.teams.forEach(T => { if (R.plans[T.id].act.k === 'charge' && R.perfect[T.id] && R.q >= R.nQ) { T.gold += CFG.CHARGE_PERFECT; T.stats.gold += CFG.CHARGE_PERFECT; log(S, { t: 'perfect', team: T.id, n: CFG.CHARGE_PERFECT }); } });
     S.regions.forEach(r => { if (r.owner == null) return; const inc = r.landmark === 'goldmine' ? CFG.INCOME.goldmine : r.type === 'castle' ? CFG.INCOME.castle : 0; if (inc) { S.teams[r.owner].gold += inc; S.teams[r.owner].stats.gold += inc; } });
     const sum = { t: 'roundEnd', scores: S.teams.map(T => score(S, T.id)), gold: S.teams.map(T => T.gold), battles: R.battles.map(B => ({ id: B.id, kind: B.kind, to: B.to, out: B.out })) };
     S.week++; S.round = null; log(S, sum); return sum;
@@ -277,10 +282,12 @@
     if (i > 0 && M.key !== 'crown') {
       const o = CFG.OFFERS[(S.seed + i) % CFG.OFFERS.length]; S.offer = { cheap: o[0], dear: o[1] }; log(S, { t: 'merchant', cheap: o[0], dear: o[1] });
       const cnt = S.teams.map(T => lands(S, T.id).length), mn = Math.min(...cnt), mx = Math.max(...cnt);
-      S.teams.forEach(T => { const aid = mn < mx && cnt[T.id] === mn ? CFG.REINF_AID : 0, n = CFG.REINF_BASE + Math.floor(cnt[T.id] * CFG.REINF_PER) + aid; S.regions[T.cap].army += n; log(S, { t: 'reinf', team: T.id, r: T.cap, n, aid }); });
+      // المدد: كل أرض تجنّد من أهلها، والعاصمة تزيد، وأقل الفرق أرضًا يُعان
+      S.teams.forEach(T => { const aid = mn < mx && cnt[T.id] === mn ? CFG.REINF_AID : 0, cap = CFG.REINF_BASE + aid; const add = (r, k) => { const x = Math.max(0, Math.min(k, capOf(r) - r.army)); r.army += x; return x; }; let got = 0; lands(S, T.id).forEach(r => { got += add(r, CFG.REINF_PER); }); got += add(S.regions[T.cap], cap); log(S, { t: 'reinf', team: T.id, r: T.cap, per: CFG.REINF_PER, lands: cnt[T.id], cap, aid, n: got }); });
     }
     return e;
   }
+  // جائزة البيني تُعطى ولو فوق السعة
   function bonus(S, t, o) { const T = S.teams[t]; if (o.sol) S.regions[T.cap].army += o.sol; if (o.gold) { T.gold += o.gold; T.stats.gold += o.gold; } log(S, { t: 'bonus', team: t, sol: o.sol || 0, gold: o.gold || 0 }); }
 
   // ---------- النهاية ----------
@@ -307,6 +314,6 @@
     return err;
   }
 
-  G.RayatArmies = { CFG, setup, priceOf, project, validate, options, canExpand, attackBlock, startRound, plan, reveal, ask, withdraw, concede, endRound, setMonth, bonus, finish, tiePoint, ranking, score, soldiers, lands, check, clone, hop, unlocked, isSeat, ownsLm };
+  G.RayatArmies = { CFG, setup, priceOf, project, validate, options, canExpand, capOf, attackBlock, startRound, plan, reveal, ask, withdraw, concede, endRound, setMonth, bonus, finish, tiePoint, ranking, score, soldiers, lands, check, clone, hop, unlocked, isSeat, ownsLm };
   if (typeof module !== 'undefined') module.exports = G.RayatArmies;
 })(typeof window !== 'undefined' ? window : globalThis);

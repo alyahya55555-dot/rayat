@@ -169,7 +169,7 @@
       if (kind === 'w' && can.w) s.wd[R.team] = 'w'; else if (kind === 'c' && can.c) s.wd[R.team] = 'c'; else if (kind == null) delete s.wd[R.team]; else return; this.changed(); }
     afterAnswer() { const s = this.s, S = this.S, R = S.round, A = RA(); if (R.q >= R.nQ) return this.endRound();
       const list = []; Object.keys(s.wd || {}).forEach(k => { const t = +k, kind = s.wd[k]; try { const B = kind === 'c' ? A.concede(S, t) : A.withdraw(S, t); list.push({ team: t, k: kind, b: B.id }); this.say(kind === 'c' ? `${this.tn(t)} ترك ${this.rn(B.to)} ونجا بجيشه` : `${this.tn(t)} سحب جيشه`); } catch (e) { } }); s.wd = {};
-      if (list.length) { s.ev = { id: ++s.evSeq, k: 'retreat', list }; s.stage = 'retreat'; this.sceneTimer(1.5 + list.length * DUR.retreat); this.changed(); return; }
+      if (list.length) { s.ev = { id: ++s.evSeq, k: 'retreat', list }; s.stage = 'retreat'; /* التنازل مشهد فتح كامل، والانسحاب مسير عودة */ this.sceneTimer(1.5 + list.reduce((a, e) => a + (e.k === 'c' ? DUR.fall + 3.5 : DUR.retreat + 1.5), 0)); this.changed(); return; }
       this.nextQuestion(); }
     endRound() { const s = this.s, S = this.S, A = RA(), open = S.round.battles.filter(B => !B.done).map(B => B.id), sum = A.endRound(S);
       s.ev = { id: ++s.evSeq, k: 'end', held: open, battles: sum.battles, scores: sum.scores }; s.q = null; s.res = null; s.answers = {}; s.stage = 'roundEnd';

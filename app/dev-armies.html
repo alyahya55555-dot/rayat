@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d2a36;color:var(--tx
 .ph-pill{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;font:700 16px 'TSans';display:flex;align-items:center;gap:7px}
 .ph-pill.gold b{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a6,#e0a92e);display:block}
 .ph-pill.time{margin-inline-start:auto;color:var(--gold)}
-.ph-sheet{position:absolute;left:0;right:0;bottom:0;background:rgba(9,24,33,.94);border-top:1px solid var(--line);border-radius:26px 26px 0 0;padding:16px 14px 18px;backdrop-filter:blur(8px)}
+.ph-sheet{position:absolute;left:0;right:0;bottom:0;background:rgba(9,24,33,.94);border-top:1px solid var(--line);border-radius:26px 26px 0 0;padding:16px 14px 36px;backdrop-filter:blur(8px)}
 .ph-sheet h3{margin:0 4px 12px;font:900 22px 'TDisplay',serif;font-feature-settings:"salt" 1,"swsh" 1}
 .ph-acts{display:flex;gap:10px}
 .ph-act{flex:1;background:rgba(255,255,255,.06);border:1.5px solid var(--line);border-radius:18px;padding:14px 6px 12px;text-align:center}
@@ -40,7 +40,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d2a36;color:var(--tx
 .row{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:14px}
 .chip{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 18px;min-width:210px;display:flex;align-items:center;gap:12px;backdrop-filter:blur(6px)}
 .chip .dot{width:14px;height:44px;border-radius:7px;flex:none}
-.chip .n{font:700 22px 'TSans'}.chip .a{font:500 19px 'TSans';color:var(--mut);margin-top:3px}
+.chip .n{font:700 22px 'TSans'}.chip .a{font:500 19px 'TSans';color:var(--mut);margin-top:3px;white-space:nowrap}
 .chip .a b{color:var(--txt);font-weight:700}
 .duel{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:18px}
 .side{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:14px 20px;min-width:270px;backdrop-filter:blur(6px)}
@@ -52,9 +52,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d2a36;color:var(--tx
 <script src="vendor.min.js"></script><script src="../proto/rayat-map.js"></script><script src="world.js"></script><script src="armies-world.js"></script>
 <script>
 // تُحمَّل الحالة من سكربت التصوير (محرك القواعد الحقيقي يعمل هناك)، وهذه الصفحة ترسم فقط
-window.DEV = { async load({ n, mapSeed, teams, state, sky }) { const M = RayatMap.build(n, mapSeed), W = RayatWorld(document.getElementById('c'), M, teams.map(t => Object.assign({}, t)), { seed: 91, capture: true, landmarks: state.regions.map(r => r.landmark), yardInside: true }), A = RayatArmiesWorld(W);
+window.DEV = { async load({ n, mapSeed, teams, state, sky }) { const M = RayatMap.build(n, mapSeed), W = RayatWorld(document.getElementById('c'), M, teams.map(t => Object.assign({}, t)), { seed: 91, capture: true, landmarks: state.regions.map(r => r.landmark), yardInside: true, seatFlagH: .55 }), A = RayatArmiesWorld(W);
     Object.assign(DEV, { M, W, A }); await W.fontsReady(); A.sync(state); if (sky) W.phase({ key: sky }); W.resize(innerWidth, innerHeight); return true; },
-  hud(html) { document.getElementById('hud').innerHTML = html || ''; },
+  hud(html) { const el = document.getElementById('hud'); el.innerHTML = html || ''; if (DEV.A) DEV.A.hudRects = [...el.children].filter(c => !c.classList.contains('nohit')).map(c => { const r = c.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; }).filter(r => r.x1 > r.x0); },
   // أيّ الجيشين على يمين الشاشة؟ (لتُرتَّب بطاقتا المعركة كما يراهما المتفرج)
   atkRight() { const B = DEV.A.B, c = DEV.W.camera, a = B.posA.clone().project(c), d = B.posD.clone().project(c); return a.x > d.x; } };
 </script></body></html>

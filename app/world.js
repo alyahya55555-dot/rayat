@@ -145,7 +145,7 @@
           float foam = smoothstep(.035, .0, abs(vWP.y - .012 - sin(uTime*1.3 + vWP.x*2.)*.006));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), foam * .55);`); };
     const terrain = new THREE.Mesh(tgeo, terrainMat); terrain.receiveShadow = true; terrain.castShadow = true; scene.add(terrain);
-    const setTint = id => { const o = W.owner[id]; teamU.uTA.value[id] = o == null ? 0 : 1; if (o != null) teamU.uTC.value[id].set(TEAMS[o].color); };
+    const setTint = id => { const o = W.owner[id], nt = o == null && W.neutralTint ? W.neutralTint(id) : null; teamU.uTA.value[id] = o == null && !nt ? 0 : 1; if (o != null) teamU.uTC.value[id].set(TEAMS[o].tint || TEAMS[o].color); else if (nt) teamU.uTC.value[id].set(nt); }; // (اختياري) لون أرض خاص بالفريق، ولون للأرض المحروسة بلا فريق
 
     // ---------- البحر ----------
     const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 90, 1, 1), new THREE.MeshStandardMaterial({ color: '#1a86a4', roughness: .18, metalness: .08, transparent: true, opacity: .78 }));
@@ -216,8 +216,9 @@
     const OBST = []; ROADS.forEach(L => L.forEach(q => OBST.push({ k: 'طريق', x: q[0], z: q[1], r: .035 * SZ.road, soft: true })));
     const hitObst = (x, z, rad, gap = 0, soft = false) => OBST.some(o => (soft || !o.soft) && Math.hypot(o.x - x, o.z - z) < o.r + rad + gap);
     const flatAt = (x, z, rad) => { const h0 = heightAt(x, z); if (h0 > .26) return false; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; if (Math.abs(heightAt(x + Math.cos(a) * rad, z + Math.sin(a) * rad) - h0) > .05) return false; } return true; };
-    function spot(cx, cz, rMin, rMax, rad, rid, gap = .04, tries = 90) { for (let i = 0; i < tries; i++) { const a = rnd() * 6.283, d = lerp(rMin, rMax, rnd()) * K, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d * .82;
+    function spot(cx, cz, rMin, rMax, rad, rid, gap = .04, tries = 90, whole = 0) { for (let i = 0; i < tries; i++) { const a = rnd() * 6.283, d = lerp(rMin, rMax, rnd()) * K, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d * .82;
         if (rid != null && regionAtW(x, z) !== rid) continue; if (coastDist(x, z) < .12 + rad || !flatAt(x, z, Math.max(.05, rad))) continue;
+        if (whole && rid != null && [0, 1, 2, 3, 4, 5, 6, 7].some(k => regionAtW(x + Math.cos(k * .7854) * whole, z + Math.sin(k * .7854) * whole) !== rid)) continue; // (اختياري) الدائرة كلها داخل الأرض
         if (OBST.some(o => Math.hypot(o.x - x, o.z - z) < o.r + rad + gap)) continue; return [x, z]; } return null; }
     const faceTo = (x, z, cx, cz) => Math.atan2(cx - x, cz - z);
 
@@ -305,7 +306,7 @@
       if (r.type === 'castle') { const q = SZ.keep; ring(x, z, y, .5 * q, .4 * q, 8, .2 * q, .055 * q, '#6f7d8b', .075 * q); tower(x, y, z, .13 * q, .62 * q, '#5f6d7b'); tower(x - .17 * q, y, z + .08 * q, .07 * q, .4 * q, '#6f7d8b'); tower(x + .17 * q, y, z + .08 * q, .07 * q, .4 * q, '#6f7d8b'); I.flagSpot = [x, z]; I.flagY = y + .62 * q + .14; I.flagH = 1.25 * SZ.flag; I.flagBig = 1.45 * SZ.flag; I.yard = [x, z]; }
     });
     // ساحة كل إقليم عادي: دائرة خالية نصف قطرها .17 تحجز للسور والبرج والحامية
-    M.regions.forEach(r => { const I = R[r.id]; if (I.flagSpot) return; const YR = .17 * SZ.house * (opt.yardScale || 1), q = spot(I.x, I.z, 0, .32, YR, r.id, .02, 200) || spot(I.x, I.z, .1, .75, YR * .9, r.id, .01, 300) || spot(I.x, I.z, .1, .9, YR * .72, r.id, 0, 400) || [I.x, I.z];
+    M.regions.forEach(r => { const I = R[r.id]; if (I.flagSpot) return; const YR = .17 * SZ.house, YW = opt.yardInside ? .15 * SZ.house + .05 : 0, q = spot(I.x, I.z, 0, .32, YR, r.id, .02, 200, YW) || spot(I.x, I.z, .1, .75, YR * .9, r.id, .01, 300, YW) || spot(I.x, I.z, .1, .9, YR * .72, r.id, 0, 400, YW) || (YW && (spot(I.x, I.z, 0, .9, YR * .72, r.id, 0, 400, YW * .8) || spot(I.x, I.z, 0, .9, YR * .72, r.id, 0, 300))) || [I.x, I.z];
       I.yard = q; I.flagSpot = [q[0] - .03 * SZ.house, q[1] + .02 * SZ.house]; I.flagH = .52 * SZ.flag; I.flagBig = SZ.flag; OBST.push({ k: 'ساحة', x: q[0], z: q[1], r: YR, soft: true }); });
     M.regions.forEach(r => {
       const I = R[r.id], { x, z } = I;
@@ -718,7 +719,7 @@
     function placeFlag(id, o, lift = 1) { const I = R[id]; if (I.flag) { dropFlag(I.flag); I.flag = null; } if (o == null) return null;
       const [fx, fz] = I.flagSpot; I.flag = makeFlag(fx, fz, o, I.flagH, I.flagBig, I.flagY); I.flag.lift = lift; return I.flag; }
     function fortGroup(id) { // سور صغير حول الساحة
-      const I = R[id], [x, z] = I.yard, y = groundY(x, z), q = SZ.house * (opt.fortScale || 1), g = ring(x, z, y, .15 * q, .13 * q, 6, .06 * q, .022 * q, '#8a8f99', .026 * q, scene, false); return g; }
+      const I = R[id], [x, z] = I.yard, y = groundY(x, z), q = SZ.house, g = ring(x, z, y, .15 * q, .13 * q, 6, .06 * q, .022 * q, '#8a8f99', .026 * q, scene, false); return g; }
     function towerGroup(id) { const I = R[id], [x, z] = I.yard, tx = x + .07 * SZ.house, tz = z - .05 * SZ.house, y = groundY(tx, tz), g = new THREE.Group(); g.position.set(tx, y, tz); g.scale.setScalar(SZ.house); scene.add(g);
       const t = tower(0, 0, 0, .028, .2, '#7a5236', g, false); const man = soldier(I.owner ?? 0); scene.remove(man); man.scale.setScalar(.9); man.position.set(0, .2 + .03, 0); g.add(man);
       const tc = torch(tx, y + .3 * SZ.house, tz, .8 * SZ.house); tc.always = true; g.userData = { t, man, tc }; return g; }

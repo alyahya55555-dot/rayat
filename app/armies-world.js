@@ -40,9 +40,9 @@
       const clear = (x, z) => regionAtW(x, z) === id && coastDist(x, z) > .08 && !hitObst(x, z, .06) && !treeHit(x, z, .09) && !allTents.some(t => Math.hypot(t[0] - x, t[1] - z) < TENT_R + .06);
       // يُختار للصفوف أقرب مكان يسعها كاملة: أمام السور أولًا، ثم أحد جانبيه، ثم خلفه (لا بيت بين الجنود ولا شجرة)
       const bz = Math.max(RG.rz + mg, big ? 0 : YRR + .09), bx = Math.max(RG.rx + mg, big ? 0 : YRR + .09); let best = null;
-      for (const [dx, dz, base, pen] of [[0, 1, bz, 0], [1, 0, bx, 1.2], [-1, 0, bx, 1.2], [0, -1, bz, 2.5]]) for (const od of [0, .09, .18, .3, .44]) for (const ol of [0, -.14, .14, -.28, .28, -.45, .45]) { const got = []; let full = 0;
-          for (let row = 0; row < rows; row++) for (let i = 0; i < cols; i++) { const lat = ol + rowOff(i, cols) * GAP, out = base + od + row * GAP, x = cx + dx * out + dz * lat, z = cz + dz * out + dx * lat; if (clear(x, z)) { got.push([x, z, Math.atan2(dx, dz), row, out]); if (row * cols + i < cap) full++; } }
-          const sc = full + Math.min(got.length - full, 4) * .1 - (Math.abs(ol) + od) * 5 - pen; if (!best || sc > best.sc) best = { sc, got, dz }; }
+      for (const [dx, dz, base, pen] of [[0, 1, bz, 0], [1, 0, bx, 1.2], [-1, 0, bx, 1.2], [0, -1, bz, 2.5]]) for (const od of [0, .09, .18, .3, .44]) for (const ol of [0, -.14, .14, -.28, .28, -.45, .45]) { const got = []; let full = 0, near = 0;
+          for (let row = 0; row < rows; row++) for (let i = 0; i < cols; i++) { const lat = ol + rowOff(i, cols) * GAP, out = base + od + row * GAP, x = cx + dx * out + dz * lat, z = cz + dz * out + dx * lat; if (clear(x, z)) { got.push([x, z, Math.atan2(dx, dz), row, out]); if (row * cols + i < cap) { full++; if (allSlots.some(q => Math.hypot(q[0] - x, q[1] - z) < .3)) near++; } } }
+          const sc = full + Math.min(got.length - full, 4) * .1 - (Math.abs(ol) + od) * 5 - pen - near * .35; if (!best || sc > best.sc) best = { sc, got, dz }; }
       best.got.slice(0, cap + 4).forEach(q => { slots.push([q[0], q[1], q[2]]); if (best.dz > 0) front = Math.max(front, q[4]); });
       // أرض ضيقة لم تسع الصفوف جيشها: يُكمَل في أقرب أرض خالية حولها
       for (let ring = 0; ring < 7 && slots.length < cap; ring++) { const rad = bx + .1 + ring * GAP, n = Math.round(rad * 6.283 / GAP); for (let i = 0; i < n && slots.length < cap; i++) { const a = HP + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI * 2 / n), x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad * .85; if (clear(x, z) && !slots.some(q => Math.hypot(q[0] - x, q[1] - z) < GAP * .9)) slots.push([x, z, Math.atan2(x - cx, z - cz)]); } }
@@ -188,10 +188,18 @@
       const ex = [...slotsA.map(p => V(p[0], groundY(p[0], p[1]) + .08, p[1])), ...dslots.map(p => V(p[0], groundY(p[0], p[1]) + p[2] + .08, p[1]))]; { const sv = kit.sideView(focus, dir, 1.95, 1.5, ex), rot = ang => { const o = sv.pos.clone().sub(sv.look), c = Math.cos(ang), s = Math.sin(ang); return V(o.x * c - o.z * s, o.y, o.x * s + o.z * c); }, pts = [...slotsA, ...dslots.slice(0, 8)], occ = o3 => { let n = 0; const cx = sv.look.x + o3.x, cz = sv.look.z + o3.z, cH = Math.max(.4, o3.y), cD = Math.hypot(o3.x, o3.z) || 1, reach = .75 * cD / cH; const blk = [...kit.TREES.filter(o => o.s > .3).map(o => [o.x, o.z, o.r + .14]), ...kit.OBST.filter(o => o.k === 'بيت').map(o => [o.x, o.z, o.r + .05])];
             pts.forEach(q => { const dx = cx - q[0], dz = cz - q[1], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L; blk.forEach(o => { const rx = o[0] - q[0], rz = o[1] - q[1], al = rx * ux + rz * uz; if (al > .06 && al < reach && Math.abs(rx * uz - rz * ux) < o[2]) n++; }); }); return n; };
           let bestC = null; for (const [ang, pen] of [[.55, 0], [-.55, 0], [.3, .5], [-.3, .5], [.85, .8], [-.85, .8], [0, 1.5], [1.2, 1.6], [-1.2, 1.6]]) { const o3 = rot(ang), sc = occ(o3) * 2 + pen + ((o3.x * dir[0] + o3.z * dir[1]) > 0 ? .4 : 0); if (!bestC || sc < bestC.sc) bestC = { sc, o3 }; }
-          kit.camTo(Object.assign({}, sv, { pos: sv.look.clone().add(bestC.o3.multiplyScalar(1.08)) }), 1.2); }
+          const cpos = sv.look.clone().add(bestC.o3.multiplyScalar(1.08)); kit.camTo(Object.assign({}, sv, { pos: cpos }), 1.2);
+          if (wall) { const camF = camera.clone(); camF.position.copy(cpos); camF.lookAt(sv.look); camF.updateMatrixWorld(true); const el = kit.renderer.domElement, Wp = el.clientWidth || 1280, Hp = el.clientHeight || 720, scr = (x, y, z) => { _sv.set(x, y, z).project(camF); return [(_sv.x * .5 + .5) * Wp, (.5 - _sv.y * .5) * Hp]; }, Rb = Hp * .046, F = B.fort, gy = groundY(F.c[0], F.c[1]);
+            const figs = [...slotsA.map(q => scr(q[0], groundY(q[0], q[1]) + .07, q[1])), ...dslots.map(q => scr(q[0], groundY(q[0], q[1]) + q[2] + .07, q[1]))], rF = Hp * .034, [fx, fz] = I.flagSpot, fy = I.flagY == null ? groundY(fx, fz) : I.flagY, fh = I.flagH, fb = I.flagBig, cl = [];
+            for (const u of [0, .125, .25]) for (const v2 of [0, .08, .155]) cl.push(scr(fx + u * fb * Math.cos(.35), fy + fh - v2 * fb, fz - u * fb * Math.sin(.35))); for (const v2 of [.2, .4, .6, .8]) cl.push(scr(fx, fy + fh * v2, fz));
+            const aS = slotsA.reduce((a, q) => [a[0] + q[0] / slotsA.length, a[1] + q[1] / slotsA.length], [0, 0]), bA = scr(aS[0], groundY(aS[0], aS[1]) + .4, aS[1]), dS = scr(F.c[0], gy + F.RG.h + .1, F.c[1]); let bestP = null;
+            for (let k = 0; k < 16; k++) for (const rad of [.6, 1.25, 1.7, 2.2]) for (const hh of [F.RG.h + .3, F.RG.h + .12, F.RG.h + .5, .1]) { const a = k * .3927, x = F.c[0] + Math.cos(a) * F.RG.rx * rad, z = F.c[1] + Math.sin(a) * F.RG.rz * rad, y = gy + hh, q = scr(x, y, z); let sc = Math.hypot(q[0] - dS[0], q[1] - dS[1]) * .02;
+              figs.forEach(f => { if (Math.hypot(f[0] - q[0], f[1] - q[1]) < Rb + rF) sc += 100; }); cl.forEach(f => { if (Math.hypot(f[0] - q[0], f[1] - q[1]) < Rb + 10) sc += 30; }); if (Math.hypot(bA[0] - q[0], bA[1] - q[1]) < Rb * 2 + 30) sc += 100;
+              if (q[0] < Rb + 30 || q[0] > Wp - Rb - 30 || q[1] < Rb + 20 || q[1] > Hp - Rb - 190) sc += 200; if (q[0] < Wp * .36 && q[1] < Hp * .2) sc += 200; if (!bestP || sc < bestP.sc) bestP = { sc, p: V(x, y, z) }; }
+            B.posDs = bestP.p; } }
       const speed = kit.SPEED.inf, md = clamp((len - s0) / speed, 1.8, 4.2), T = { march: [.9, .9 + md], deploy: [.9 + md, 1.6 + md], end: 1.9 + md }, tw = W.time; W.emit('sfx', { k: 'march', at: T.march[0], dur: md });
       B.bA = bigBadge(); B.bD = bigBadge(); B.bA.visible = B.bD.visible = false; let p0 = null;
-      const dC = dslots.slice(0, Math.min(nD, 7)).reduce((s, p) => [s[0] + p[0], s[1] + p[1], Math.max(s[2], p[2])], [0, 0, 0]), dn = Math.min(nD, 7) || 1; B.posD = wall ? V(lerp(B.fort.c[0], front[0], .62), groundY(B.fort.c[0], B.fort.c[1]) + B.fort.RG.h + .36, lerp(B.fort.c[1], front[1], .62)) : V(dC[0] / dn, groundY(dC[0] / dn, dC[1] / dn) + dC[2] + .4, dC[1] / dn);
+      const dC = dslots.slice(0, Math.min(nD, 7)).reduce((s, p) => [s[0] + p[0], s[1] + p[1], Math.max(s[2], p[2])], [0, 0, 0]), dn = Math.min(nD, 7) || 1; B.posD = wall ? B.posDs || V(lerp(B.fort.c[0], front[0], .62), groundY(B.fort.c[0], B.fort.c[1]) + B.fort.RG.h + .36, lerp(B.fort.c[1], front[1], .62)) : V(dC[0] / dn, groundY(dC[0] / dn, dC[1] / dn) + dC[2] + .4, dC[1] / dn);
       const aC = slotsA.reduce((s, p) => [s[0] + p[0], s[1] + p[1]], [0, 0]); B.posA = V(aC[0] / nShow, groundY(aC[0] / nShow, aC[1] / nShow) + .4, aC[1] / nShow);
       await kit.run(t => { const lt = t - tw, k = glide(seg(lt, ...T.march));
         if (lt < T.deploy[0]) kit.placeColumn(B.units, crv, len, lerp(s0, len, k), k > 0 && k < 1, lt, false, false);
@@ -228,18 +236,21 @@
     /* ختام المعركة: 'conquer' تنزل راية المدافع وينهدم السور وترتفع راية الفاتح ويسري لونه، 'held' يرتدّ المهاجم، 'repelled' فني المهاجم.
        after = حالة اللعبة بعد الحسم (تُطابَق في النهاية). */
     A.battleEnd = async (B, out, after) => { const { to, atk, def } = B.spec, I = R[to], tw = W.time, aliveA = B.units.filter(u => u.visible && !u.userData.dead && !u.userData.fled), aliveD = B.defs.filter(u => u.visible && !u.userData.dead && !u.userData.fled); B.bA.visible = B.bD.visible = false;
-      if (out === 'conquer') { const C = camp(to), goal = [C.slots[0][0], C.slots[0][1]], from = [B.front[0], B.front[1]], pth = kit.findPath(from, goal, .05) || [from, goal], crv = kit.curve(pth), len = crv.getLength(), col = kit.spacing(aliveA[0] || B.units[0]) * Math.ceil(aliveA.length / 2);
+      if (out === 'conquer') { const C = camp(to), cen = L => L.reduce((a, q) => [a[0] + q[0] / L.length, a[1] + q[1] / L.length], [0, 0]), P0 = aliveA.map(u => [u.position.x, u.position.z]), TG = aliveA.map((u, i) => C.slots[Math.min(i, C.slots.length - 1)]), c0 = aliveA.length ? cen(P0) : [B.front[0], B.front[1]], cT = aliveA.length ? cen(TG) : c0, pth = kit.findPath(c0, cT, .1) || kit.findPath(c0, cT, .05) || [c0, cT], crv = kit.curve(pth), blk = [...kit.OBST.filter(o => !o.soft), ...kit.TREES];
         const oldFlag = I.flag, SP = kit.spreadSlot(), fort = I.fort; let flagNew = null, top = false, tinted = false; if (fort) W.emit('sfx', { k: 'fall', at: .2 }); const rub = new THREE.Group(); scene.add(rub); B.rub = rub; let rubN = 0;
         await kit.run(t => { const lt = t - tw; if (fort) { const f = ease(seg(lt, .1, .9)); fort.scale.y = Math.max(.001, 1 - f); fort.position.y = -f * .01; if (lt > .15 && lt < .8 && rnd() < .5) { const a = rnd() * 6.28; kit.puff(B.fort.c[0] + Math.cos(a) * B.fort.RG.rx, groundY(B.fort.c[0], B.fort.c[1]) + .04, B.fort.c[1] + Math.sin(a) * B.fort.RG.rz, t, { col: '#cfc7b3', size: .3, life: 1.3, op: .8 }); }
             while (lt > .25 && rubN < 22 && rubN < (lt - .25) * 40) { const v = B.fort.v, i = rubN % v.length, p = v[i], q2 = v[(i + 1) % v.length], u = rnd(), sz = .028 + rnd() * .034, x = lerp(p[0], q2[0], u) + (rnd() - .5) * .07, z = lerp(p[1], q2[1], u) + (rnd() - .5) * .07; kit.mesh(kit.box(sz, sz * .7, sz * 1.2), kit.mat(rubN % 3 ? '#cfc8b8' : '#b3ab9a'), [x, groundY(x, z) + sz * .28, z], [rnd() * .5, rnd() * 3, rnd() * .5], rub); rubN++; } }
-          const k = glide(seg(lt, .7, 2.6)); if (aliveA.length && lt > .7) kit.placeColumn(aliveA, crv, len, lerp(Math.min(col, len * .5), len, k), k > 0 && k < 1, lt, false, false);
+          // الناجون يتقدمون بتشكيلهم نفسه (بلا تكدّس) ويتحوّل التشكيل في الطريق إلى صفّ الأرض الجديد
+          const k = glide(seg(lt, .7, 2.9)); if (aliveA.length && lt > .7) { const p = crv.getPointAt(clamp(k)), tg = crv.getTangentAt(clamp(k, .001, .999)), e1 = ease(k);
+            aliveA.forEach((u, i) => { let x = p.x + lerp(P0[i][0] - c0[0], TG[i][0] - cT[0], e1), z = p.z + lerp(P0[i][1] - c0[1], TG[i][1] - cT[1], e1); if (k < 1) for (const o of blk) { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-4, ov = (o.r || 0) + .03 - d; if (ov > 0 && ov < .2) { x += dx / d * ov; z += dz / d * ov; } }
+              u.position.set(x, groundY(x, z), z); u.rotation.y = k > .85 ? TG[i][2] : Math.atan2(tg.x, tg.z); kit.animUnit(u, lt, k > 0 && k < 1, i, false); }); }
           if (oldFlag) oldFlag.lift = 1 - ease(seg(lt, .3, 1.1));
           if (lt > 1.1 && !flagNew) { if (oldFlag) { kit.dropFlag(oldFlag); I.flag = null; } if (fort) kit.setFort(to, false); flagNew = kit.placeFlag(to, atk, 0); W.emit('sfx', { k: 'raise', at: 0 }); W.slowUntil = W.time + .5; }
           if (lt > 1.9 && !tinted) { tinted = true; A.tint[to] = atk; A.sync(A.state, A.hide, true); badges[to].visible = false; }
           if (flagNew) flagNew.lift = ease(seg(lt, 1.1, 2.1)); const sp = ease(seg(lt, 1.5, 3.3)); SP.set(to, C.c[0], C.c[1], tintOf(def), def != null ? 1 : 0, tintOf(atk), sp < 1 ? sp * 2.4 : 0);
           if (sp >= 1 && W.owner[to] !== atk) { W.owner[to] = atk; I.owner = atk; kit.setTint(to); kit.buildBorders(); kit.makeLabel(M.regions[to]); }
           if (lt > 1.3 && !top) { top = true; const cn = kit.camNow, lk = cn.look.clone().lerp(V(C.c[0], groundY(C.c[0], C.c[1]), C.c[1]), .5); lk.y += .28; kit.camTo({ pos: cn.pos.clone().add(V(0, .9, 0)).lerp(lk, -.22), look: lk, ov: true }, 1.8); }
-          return lt >= 3.7 || W.skipping; });
+          return lt >= 3.9 || W.skipping; });
         SP.free(); if (flagNew) flagNew.lift = 1; if (W.owner[to] !== atk) { W.owner[to] = atk; I.owner = atk; kit.setTint(to); kit.buildBorders(); kit.makeLabel(M.regions[to]); }
         // الناجون في صفّهم ومعهم من انضم من أهل الأرض، والعدد الجديد فوق الراية
         B.units.forEach(u => { u.visible = false; }); delete A.tint[to]; if (after) { A.sync(after, {}); if (badges[to]) { badges[to].visible = true; badges[to].userData.pop = W.time; } await kit.wait(1.4); } }
@@ -249,7 +260,7 @@
           return lt >= (out === 'held' ? 2.9 : 1.6) || W.skipping; }); }
       [...B.units, ...B.defs].forEach(kit.disposeUnit); scene.remove(B.bA); scene.remove(B.bD); if (B.rub) scene.remove(B.rub); A.B = null; delete A.tint[to]; if (after) A.sync(after, {}); else { const hide = Object.assign({}, A.hide); delete hide[to]; A.sync(A.state, hide); } if (badges[to]) badges[to].visible = true;
       kit.labelsOpacity(1); kit.camTo(kit.overview(), 1.6); await kit.wait(1.2); kit.sceneDone(); A.busy = W.busy = false; };
-    A.campOf = camp; W.A = A; return A;
+    A.campOf = camp; A.badgePos = id => badges[id] && badges[id].userData.base; W.A = A; return A;
   }
   G.RayatArmiesWorld = ArmiesWorld;
 })(typeof window !== 'undefined' ? window : globalThis);

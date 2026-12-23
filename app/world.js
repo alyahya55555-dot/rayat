@@ -1092,7 +1092,7 @@
     W.hits = []; W.R = R; W.findPath = findPath; W.navalPlan = navalPlan; W.onLand = onLand; W.seaRoute = seaRoute; W.regionAtW = regionAtW; W.coastDist = coastDist; W.OBST = OBST; W.TREES = TREES; W.groundY = groundY; W.at = at;
     // عُدّة للأنماط الأخرى (حرب الجيوش): أدوات هذا العالم نفسها كما هي، ولا يتغير بها شيء في رايات
     W.kit = { opt, THREE, V, P, K, SZ, UNIT_S, C, R, M, TEAMS, scene, camera, renderer, U, groundY, coastDist, hitObst, onLand, regionAtW, OBST, TREES, mat, tm, SMT, geo, cyl, sph, box, mesh, soldier, rider, catapult, animUnit, disposeUnit, puff, label, labels, labelsOpacity,
-      camTo, camFollow, camNow, overview, sideView, nearView, clearView, run, wait, actors, sceneDone, crossing, muster, placeColumn, spacing, findPath, curve, wallFront, freeNear, placeFlag, dropFlag, flags, setFort, setTint, buildBorders, makeLabel, spreadSlot, torch, torches, RING, SPEED, lerp, clamp, ease, seg, glide, mkRnd };
+      camTo, camFollow, camNow, overview, sideView, nearView, clearView, run, wait, actors, sceneDone, crossing, muster, placeColumn, spacing, findPath, curve, wallFront, freeNear, placeFlag, dropFlag, flags, setFort, setTint, buildBorders, makeLabel, spreadSlot, torch, torches, RING, SPEED, lerp, clamp, ease, seg, glide, mkRnd, warship, sailShip, navalPlan };
     W.resize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
     // البداية: أصحاب العواصم
     M.regions.forEach(r => makeLabel(r));

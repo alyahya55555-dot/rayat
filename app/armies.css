@@ -212,4 +212,19 @@ select.in{appearance:none}option{background:#10303d;color:var(--txt)}
 .gtable{width:100%;border-collapse:collapse;margin-top:10px}.gtable th,.gtable td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:right;font-size:14px}
 .gtable th{font-family:'TSans';font-weight:700;color:var(--gold)}.gtable td{font-family:'TSans';font-weight:400;line-height:1.6}
 .scroll{overflow:auto;height:100%}
+/* الجوال القصير: زر الجرس أصغر والخيارات أضيق، فتُرى الخيارات الأربعة مع الزر بلا تمرير */
+@media (orientation:portrait) and (max-height:700px){
+.buzz{width:min(42vw,160px);height:min(42vw,160px);font-size:25px;margin:8px auto 20px;box-shadow:0 10px 0 #8a6113,0 18px 30px rgba(0,0,0,.45)}.buzz.lock{box-shadow:0 10px 0 #555}
+.po{padding:8px 12px;margin-bottom:6px;font-size:16px}.pq{font-size:17px;line-height:1.7;margin:4px 4px 8px}
+}
+@media (orientation:landscape) and (max-height:520px){.buzz{width:120px;height:120px;font-size:21px;margin:6px auto 16px;box-shadow:0 8px 0 #8a6113,0 14px 24px rgba(0,0,0,.45)}.buzz.lock{box-shadow:0 8px 0 #555}}
+/* الجوال بالعرض (شاشة قصيرة): الخيارات الأربعة في صفّين فتُرى كلها بلا تمرير، والحواشي أضيق */
+@media (orientation:landscape) and (max-height:520px){
+.pos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pos .po{margin-bottom:0;padding:9px 12px}
+.pq{font-size:17px;line-height:1.7;margin:4px 4px 8px}
+.ph-top{padding:8px 12px 6px}.pjoin{padding:10px 6px 12px}.ph-sheet{max-height:74vh}
+.pcenter{padding:10px 20px;gap:6px}.pcard{padding:12px 16px}.pcard .big{font-size:32px;margin:4px 0 2px}
+.teams-pick{grid-template-columns:repeat(4,1fr)}
+.ph-mid .hint{display:none}
+}
 @media (max-width:900px){.hst{grid-template-columns:1fr;overflow:auto;position:absolute;min-height:100%}.hst .side{border:0}body.host,html.host{overflow:auto;height:auto}}

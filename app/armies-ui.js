@@ -65,6 +65,12 @@ const AU = (() => {
   /* عنوان بكشيدة: يثبّت المقاس الذي قيست له الكشيدة */
   const H = (text, role, px, cls = '', tag = 'div') => `<${tag} class="t-${role} ${cls}" style="font-size:${px.toFixed(1)}px">${esc(KX.kx(N(text), role, px))}</${tag}>`;
   const tname = t => `<span class="tc" style="--c:${esc(t.color)}"></span> ${esc(t.name)}`;
+  /* كل حرف يُرى من خط ثمانية: ما ليس فيه (رمز تعبيري، سهم، π…) لا يدخل الشاشة. الرمز ﷺ يُكتب كاملًا، وألفاظ التعظيم لا تنقسم على سطرين */
+  const OUT = /[^\u0020-\u007E\u00A0\u00AB\u00B0\u00B7\u00BB\u00D7\u00F7\u060C\u061B\u061F\u0621-\u063A\u0640-\u0655\u0660-\u066A\u0670\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u2212\s]/, OUTG = new RegExp(OUT.source, 'g');
+  const HON = /(صلى الله عليه وسلم|رضي الله عن(?:هما|هم|ها|ه)|عز وجل|سبحانه وتعالى|جل جلاله|علي(?:هما|هم|ها|ه) السلام|رحم(?:هما|هم|ها|ه) الله)/g;
+  const clean = s => String(s == null ? '' : s).replace(/\s*ﷺ/g, ' صلى الله عليه وسلم').replace(/\s*ﷻ/g, ' جل جلاله').replace(HON, m => m.replace(/ /g, '\u00A0')).trim();
+  const safe = s => N(clean(s).replace(OUTG, '')).replace(/\s+/g, ' ').trim(); /* ما يكتبه الناس (اسم، بيني): يُحذف منه ما ليس في الخط */
+  const bank = list => (list || []).map(q => Object.assign({}, q, { q: clean(q.q), c: (q.c || []).map(clean), f: q.f ? clean(q.f) : q.f })).filter(q => !OUT.test([q.q].concat(q.c, q.f || '').join(' ')));
   const digits = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
-  return { N, E, IC, ORD, LET, UNL, GOODS, ROLE, SKY, base, state, rname, actText, clock, plural, sol, golds, pts, lands, H, tname, digits };
+  return { N, E, IC, ORD, LET, UNL, GOODS, ROLE, SKY, base, state, rname, actText, clock, plural, sol, golds, pts, lands, H, tname, digits, clean, safe, bank, OUT };
 })();

@@ -23,7 +23,7 @@ const ADisplay = {
   px(n) { return n * this.u; },
   async join(code) { this.code = code; LS.set('juyush.displayCode', code); if (this.sync) this.sync.room(code); await this.net.joinRoom(code); this.net.presence({ r: 'd', c: code }); this.badge(); },
   overlay() { const o = document.createElement('div'); o.className = 'tapov'; o.innerHTML = `<div>${AU.H('حرب الجيوش', 'display', 96)}<div class="t-lead mut" style="font-size:20px">اضغط في أي مكان لتفعيل الصوت وملء الشاشة</div></div>`;
-    o.onclick = () => { SFX.unlock(); setTimeout(() => SFX.ambient(), 800); try { document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } o.remove(); }; this.root.appendChild(o);
+    o.onclick = () => { SFX.unlock(); setTimeout(() => SFX.ambient(), 800); try { document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } o.remove(); this.root.classList.remove('tapping'); }; this.root.appendChild(o); this.root.classList.add('tapping'); /* ما تحت الغطاء لا يُرى حتى يُضغط: لا كتابة فوق كتابة */
     const c = document.createElement('div'); c.className = 'd-ctl'; c.innerHTML = `<button class="btn sm" id="dmute" title="الصوت">${AU.IC.sound}</button>`; this.root.appendChild(c);
     $('#dmute', c).onclick = () => { SFX.unlock(); SFX.setOn(!SFX.on); $('#dmute', c).innerHTML = SFX.on ? AU.IC.sound : AU.IC.mute; }; document.addEventListener('mousemove', () => { c.classList.add('show'); clearTimeout(this.ctlT); this.ctlT = setTimeout(() => c.classList.remove('show'), 2500); }); },
   badge() { const b = $('#dstat', this.root); if (b) { const l = this.net.label(); b.innerHTML = `<span class="dot ${l.cls}"></span> ${AU.E(l.t)}${this.code ? ' — ' + AU.E(this.code) : ''}`; } },

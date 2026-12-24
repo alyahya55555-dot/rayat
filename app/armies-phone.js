@@ -17,7 +17,7 @@ const APhone = {
     this.net.init(); this.sync.start(); setInterval(() => this.net.heartbeat(!!(this.P && Object.keys(this.P.players).length > BIG_ROOM)), 3000); setInterval(() => this.tick(), 250); Wake.start();
     this.root = $('#app'); this.root.innerHTML = '<div class="ph"><canvas class="map" id="pmap"></canvas><div id="ptop"></div><div class="ph-mid off" id="pmid"></div><div id="psheet"></div></div>';
     this.root.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) this.act(b.dataset.a, b); });
-    this.root.addEventListener('input', e => { if (e.target && e.target.id === 'pname') this.nameDraft = e.target.value; });
+    this.root.addEventListener('input', e => { const i = e.target; if (!i || i.id !== 'pname') return; /* ما ليس في خط ثمانية (رموز تعبيرية…) لا يُكتب */ if (AU.OUT.test(i.value)) { const a = i.selectionStart, v = i.value.replace(new RegExp(AU.OUT.source, 'g'), ''); const cut = i.value.length - v.length; i.value = v; try { i.setSelectionRange(Math.max(0, a - cut), Math.max(0, a - cut)); } catch (x) { } } this.nameDraft = i.value; });
     addEventListener('resize', () => { if (this.MW) this.MW.resize(innerWidth, innerHeight); this.camKey = ''; this.render(); });
     KX.ready().then(() => { this.slot = {}; this.render(); }); this.render(); setTimeout(() => { if (!this.P) { this.slow = true; this.render(); } }, 9600);
   },
@@ -180,7 +180,7 @@ const APhone = {
     const score = `<div class="ph-mates">${T.teams.map(i => `<div class="ph-mate"><b>${esc(P.teams[i].name)}</b>${AU.N((T.pts && T.pts[i]) || 0)} من ٢</div>`).join('')}</div>`;
     let body = '';
     if (!q) body = '<div class="t-lead mut" style="font-size:17px">السؤال قادم</div>';
-    else if (T.res) body = `<div class="t-h2 ${T.res.ok ? 'okc' : 'mut'}" style="font-size:26px">${esc(T.res.ok ? 'أصاب ' + P.teams[T.res.team].name : 'لم يُصب أحد')}</div>`;
+    else if (T.res) body = this.H(T.res.ok ? 'أصاب ' + P.teams[T.res.team].name : 'لم يُصب أحد', 'h2', 26, T.res.ok ? 'okc' : 'mut');
     else if (mineBuzz) body = `<div class="t-label gold" style="font-size:14px;margin-bottom:8px">الجرس لك: اختر الجواب</div>${q.c.map((c, i) => `<button class="po ${T.wrong.includes(i) ? 'dim' : ''}" data-a="tp:${i}" ${T.wrong.includes(i) ? 'disabled' : ''}><span class="l">${AU.LET[i]}</span><span>${AU.E(c)}</span></button>`).join('')}`;
     else if (T.buzz) body = `<div class="t-lead" style="font-size:18px">${esc(T.buzz.name)} من ${esc(P.teams[T.buzz.team].name)} يختار الجواب</div>`;
     else if (!inIt) body = '<div class="t-lead mut" style="font-size:17px">فريقك خارج المواجهة الفاصلة: تابعوا الشاشة</div>';

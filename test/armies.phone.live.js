@@ -1,9 +1,10 @@
 // جوالات المتسابقين في متصفح حقيقي: أربع صفحات بمقاس جوال تدخل مسابقة عند مشرف في المتصفح نفسه، والكل على ساعة افتراضية واحدة.
 // الأربعة في الفريق الأول (قائد، أمين خزينة، قائد جيش، عضو بلا دور)، والباقي لاعبون تجريبيون.
 // كل دور يعمل عمله من جواله (توسّع، شراء، نقل، هجوم، سور، إجابة، جرس الفاصلة)، ثم يُتحقق أن المشرف نفّذه كما اختير.
-//   node test/armies.phone.live.js    OUT=مجلد الصور
+//   node test/armies.phone.live.js    OUT=مجلد الصور   TYPE=1 يفحص كتابة كل شاشة (خط ثمانية، الأرقام، الكشيدة) ويحفظ نسخة ساكنة بجانب كل صورة
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.env.OUT || path.join(ROOT, 'dist/live-phone');
+const TY = process.env.TYPE ? require('./armies.type') : null, tyBad = [];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
 (async () => {
@@ -17,8 +18,9 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
   const code = await host.evaluate(() => AHost.g.s.code), NAMES = ['سالم', 'فهد', 'ماجد', 'ناصر'], ph = [];
   for (let i = 0; i < 4; i++) { const p = await ctx.newPage(); watch(p, NAMES[i]); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(url + '#join-' + code); await p.waitForSelector('#pname'); ph.push(p); await new Promise(r => setTimeout(r, 400)); }
   await ctx.clock.pauseAt(T0 + 60000); const run = ms => ctx.clock.runFor(ms);
-  let n = 0; const shot = async (p, name) => { await run(700); await p.evaluate(() => { const W = APhone.MW; if (W && !W.__st) { W.__st = 1; W.stop(); W.start = () => { }; setInterval(() => { if (APhone.mapOn()) W.step(1 / 15, false); }, 66); } if (W && APhone.mapOn()) W.step(0, true); }); const f = String(++n).padStart(2, '0') + '-' + name + '.png'; await p.screenshot({ path: path.join(OUT, f) }); return f; };
-  const tap = async (p, sel) => { const h = await p.$(sel); if (!h) return false; if (await h.isDisabled().catch(() => false)) return false; await h.evaluate(el => el.click()); await run(250); return true; };
+  let n = 0; const shot = async (p, name) => { await run(700); await p.evaluate(() => { const W = APhone.MW; if (W && !W.__st) { W.__st = 1; W.stop(); W.start = () => { }; setInterval(() => { if (APhone.mapOn()) W.step(1 / 15, false); }, 66); } if (W && APhone.mapOn()) W.step(0, true); }); const f = String(++n).padStart(2, '0') + '-' + name + '.png'; await p.screenshot({ path: path.join(OUT, f) }); if (TY) { (await TY.audit(p, 'الجوال: ' + name)).forEach(x => { if (!tyBad.includes(x)) tyBad.push(x); }); await TY.snap(p, path.join(OUT, f.replace('.png', '.html'))); tyN += 1; } return f; };
+  let tyN = 0; const tyAll = async () => { if (!TY) return; for (const p of [...ph, host]) (await TY.audit(p, p === host ? 'المشرف' : 'الجوال')).forEach(x => { if (!tyBad.includes(x)) tyBad.push(x); }); };
+  const tap = async (p, sel) => { const h = await p.$(sel); if (!h) return false; if (await h.isDisabled().catch(() => false)) return false; await h.evaluate(el => el.click()); await run(250); await tyAll(); return true; };
   const H = f => host.evaluate(f), stage = () => H(() => AHost.g.s.stage);
   const until = async (st, max = 4000) => { for (let i = 0; i < max; i++) { const s = await stage(); if ((Array.isArray(st) ? st : [st]).includes(s)) return s; await run(100); } throw new Error('لم تصل المرحلة: ' + st + ' (الآن ' + await stage() + ')'); };
   /* اللاعبون التجريبيون في الخلفية يجيبون ويقرّرون عند المشرف؛ وأصحاب الجوالات نحن */
@@ -80,5 +82,6 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
   /* في النهاية: كل جوال على مرحلة المشرف نفسها */
   for (let i = 0; i < 4; i++) ok(await ph[i].evaluate(() => APhone.P && APhone.P.stage) === 'crown', `جوال ${NAMES[i]} وصل التتويج`);
   console.log(`جوالات حرب الجيوش: ${pass} نجح، ${fail} فشل — أخطاء الصفحات ${errs.length}`); errs.slice(0, 10).forEach(e => console.log('  ' + e));
-  await b.close(); srv.close(); process.exit(fail || errs.length ? 1 : 0);
+  if (TY) { console.log('عيوب الكتابة:', tyBad.length, `(نصوص فُحصت: ${[...ph, host].reduce((a, p) => a + (p.__tyCount || 0), 0)})`); tyBad.slice(0, 60).forEach(e => console.log('  ' + e)); }
+  await b.close(); srv.close(); process.exit(fail || errs.length || tyBad.length ? 1 : 0);
 })().catch(e => { console.error('تعطّل الاختبار:', e.message); process.exit(1); });

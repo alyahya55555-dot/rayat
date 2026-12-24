@@ -1,10 +1,11 @@
 // مسابقة تجريبية في متصفح حقيقي بساعة افتراضية: لوحة المشرف + «اعرض الخريطة هنا» + متسابقون تجريبيون.
 // المشاهد تجري بمنطقها كله (الجيوش والكاميرا والتوقيت) بلا رسم، ويُرسم إطار واحد عند كل صورة، فتمضي المسابقة أسرع من وقتها.
 //   node test/armies.live.js [دقائق افتراضية=6]    OUT=مجلد  SIZE=1600x900  TOTAL=40  TEAMS=4  SHOTS=2  DPR=1  UNTIL=crown
-//   WD=1 القادة يسحبون ويتنازلون حين يجوز · BINI=أسبوع يطلب بينيًّا من أزرار المشرف · TIE=أسبوع ينهي المسابقة عنده ليُرى التعادل والفاصلة · SEED=رقم خريطة أخرى
+//   TYPE=1 يفحص كتابة كل شاشة تمرّ (خط ثمانية، الأرقام، الكشيدة) ويحفظ نسخة ساكنة بجانب كل صورة · WD=1 القادة يسحبون ويتنازلون حين يجوز · BINI=أسبوع يطلب بينيًّا من أزرار المشرف · TIE=أسبوع ينهي المسابقة عنده ليُرى التعادل والفاصلة · SEED=رقم خريطة أخرى
 // يفشل إن ظهر خطأ في الصفحة، أو علق مشهد حتى انتهى مؤقته، أو اختلفت خريطة شاشة العرض عن حالة المشرف بين المشاهد.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.env.OUT || path.join(ROOT, 'dist/live'), MINS = +process.argv[2] || 6, [VW, VH] = (process.env.SIZE || '1600x900').split('x').map(Number), SHOTS = process.env.SHOTS == null ? 2 : +process.env.SHOTS, UNTIL = process.env.UNTIL || '';
+const TY = process.env.TYPE ? require('./armies.type') : null, tyBad = [];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -18,7 +19,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   if (process.env.TEAMS) { await p.click(`[data-set="n"][data-v="${process.env.TEAMS}"]`); await run(100); }
   if (process.env.TOTAL) { await p.click(`[data-set="total"][data-v="${process.env.TOTAL}"]`); await run(100); }
   if (process.env.SEED) { for (let i = 0; i < +process.env.SEED; i++) { await p.click('#reseed'); await run(80); } }
-  await p.click('#bots'); await run(300); await p.screenshot({ path: path.join(OUT, '00-lobby.png') });
+  const ty = async (where, file) => { if (!TY) return; (await TY.audit(p, where)).forEach(x => { if (!tyBad.includes(x)) tyBad.push(x); }); if (file) await TY.snap(p, path.join(OUT, file.replace('.png', '.html'))); };
+  await p.click('#bots'); await run(300); await p.screenshot({ path: path.join(OUT, '00-lobby.png') }); await ty('المشرف: الانتظار', '00-lobby.png');
   await p.click('#start'); await run(200); await p.click('#maphere'); await run(600);
   // العالم بلا حلقة رسم: يتقدم بخطوات ثابتة من الساعة الافتراضية
   await p.evaluate(() => { const W = ADisplay.W; W.stop(); W.start = () => { }; window.__stepper = setInterval(() => { W.step(1 / 30, false); }, 33); window.__late = []; window.__bad = [];
@@ -27,7 +29,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
     g.tick = () => { const s = g.s, key = g.ackKey();
       /* مشهد لم تؤكّد شاشة العرض انتهاءه قبل مؤقته = علق */ if (key && s.deadline && !s.paused && g.left() <= 0 && !acked[key]) window.__late.push(key + ' w' + g.S.week + ' (' + (ADisplay.sub || '') + ')'); return tk(); }; });
   let last = '', n = 0, due = [], steps = 0, biniDone = 0, biniAt = 0, tieDone = 0; const seen = {}, t0 = Date.now(), stages = {};
-  const shot = async name => { await p.evaluate(() => { ADisplay.W.step(0, true); }); await p.screenshot({ path: path.join(OUT, name) }); };
+  const shot = async name => { await p.evaluate(() => { ADisplay.W.step(0, true); }); await p.screenshot({ path: path.join(OUT, name) }); await ty('العرض: ' + name.replace(/^\d+-|-w\d+\.png$/g, ''), name); };
   /* بين المشاهد: خريطة العرض = حالة المشرف (المالك والعدد والسور لكل أرض) */
   const check = () => p.evaluate(() => { const D = ADisplay, g = AHost.g, S = g.S, st = g.s.stage; if (!D.A || !S || D.running || !['decide', 'question', 'bini', 'tie'].includes(st) || D.wantKey !== D.keyOf(D.P) || D.P.stage !== st) return null; if (st === 'bini' && g.s.bini && g.s.bini.winner != null && (D.biniBusy || D.biniWon !== D.wantKey)) return null; const V = D.A.state, bad = []; if (!V) return ['لا حالة']; const hid = D.A.openHide();
     S.regions.forEach((r, i) => { const v = V.regions[i]; if ((v.owner == null ? null : v.owner) !== r.owner || v.army !== r.army || !!v.wall !== !!r.wall) bad.push(`${st} w${S.week} ${r.name}: العرض ${v.owner}/${v.army}/${+!!v.wall} والمشرف ${r.owner}/${r.army}/${+!!r.wall}`); });
@@ -38,12 +40,13 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
     const k = await p.evaluate(() => { const D = ADisplay, P = D.P, B = D.info && D.info.B, sp = B && B.spec, S = AHost.g.S; let tag = ''; if (sp && /^(march|battle|end)/.test(D.sub || '')) { const r = S.regions[sp.to]; tag = (sp.sea ? 'sea' : sp.field ? 'field' : '') + (sp.wall ? 'wall' : '') + (r && r.type === 'castle' ? 'castle' : r && r.type === 'capital' ? 'cap' : ''); } if (P && P.stage === 'bini' && P.bini) tag = P.bini.winner != null ? 'won' : P.bini.running ? 'run' : 'card'; if (P && P.stage === 'tie' && P.tie) tag = P.tie.res ? 'res' : P.tie.buzz ? 'buzz' : 'open'; return P ? [P.stage, D.sub || '', P.week || 0, P.month || 0, tag].join('|') : ''; });
     const [st, sub, , , tag] = k.split('|'), key = st + '|' + sub.replace(/:\d+/, '') + (tag ? '|' + tag : '');
     if (process.env.WD && st === 'answer') await p.evaluate(() => { const g = AHost.g, s = g.s; s.teams.forEach((T, t) => { if (s.wd[t]) return; const can = g.canWd(t), lead = s.roles[t] && s.roles[t].lead; if (!lead) return; window.__wd = window.__wd || { w: 0, c: 0 }; if (can.c && window.__wd.c < 2) { g.wd(lead, 'c'); if (s.wd[t]) window.__wd.c++; } else if (can.w && window.__wd.w < 3 && g.S.round.q >= 1) { g.wd(lead, 'w'); if (s.wd[t]) window.__wd.w++; } }); });
-    if (process.env.BINI && !biniDone && st === 'decide' && +k.split('|')[2] >= +process.env.BINI) { biniDone = 1; await p.evaluate(() => { AHost.showMap(false); }); await run(200); await p.screenshot({ path: path.join(OUT, 'host-run.png') }); await p.evaluate(() => { const m = document.querySelector('[data-set="mult"][data-v="3"]'); if (m) m.click(); }); await run(100); await p.evaluate(() => { document.querySelector('[data-bini]').click(); }); await run(200); await p.screenshot({ path: path.join(OUT, 'host-bini-asked.png') }); await p.evaluate(() => { AHost.showMap(true); }); }
-    if (st === 'bini' && biniDone === 1 && tag === 'card' && steps - (biniAt || (biniAt = steps)) > 60) { biniDone = 2; await p.evaluate(() => { AHost.showMap(false); }); await run(200); await p.screenshot({ path: path.join(OUT, 'host-bini.png') }); await p.evaluate(() => { AHost.showMap(true); const b = document.querySelector('[data-bt]'); if (b) b.click(); }); }
+    if (process.env.BINI && !biniDone && st === 'decide' && +k.split('|')[2] >= +process.env.BINI) { biniDone = 1; await p.evaluate(() => { AHost.showMap(false); }); await run(200); await p.screenshot({ path: path.join(OUT, 'host-run.png') }); await ty('المشرف: أثناء المسابقة', 'host-run.png'); await p.evaluate(() => { document.querySelector('#bpick').click(); }); await run(200); await p.evaluate(() => { const m = document.querySelector('[data-bm="3"]'); if (m) m.click(); }); await run(100); await p.screenshot({ path: path.join(OUT, 'host-bini-pick.png') }); await ty('المشرف: اختيار بيني', 'host-bini-pick.png'); await p.evaluate(() => { document.querySelector('[data-bini]').click(); }); await run(200); await p.screenshot({ path: path.join(OUT, 'host-bini-asked.png') }); await ty('المشرف: بيني مطلوب', 'host-bini-asked.png'); await p.evaluate(() => { AHost.showMap(true); }); }
+    if (st === 'bini' && biniDone === 1 && tag === 'card' && steps - (biniAt || (biniAt = steps)) > 60) { biniDone = 2; await p.evaluate(() => { AHost.showMap(false); }); await run(200); await p.screenshot({ path: path.join(OUT, 'host-bini.png') }); await ty('المشرف: البيني', 'host-bini.png'); await p.evaluate(() => { AHost.showMap(true); const b = document.querySelector('[data-bt]'); if (b) b.click(); }); }
     if (st === 'bini' && biniDone === 2 && tag === 'run' && steps - biniAt > 140) { biniDone = 3; await p.evaluate(() => { const b = document.querySelector('[data-bw="1"]') || document.querySelector('[data-bw]'); if (b) b.click(); }); }
     if (process.env.TIE && !tieDone && st === 'decide' && +k.split('|')[2] >= +process.env.TIE) { tieDone = 1; await p.evaluate(() => { const g = AHost.g, S = g.S; g.endAfterRound(); /* صدارة متعادلة قسرًا بين الأول والثاني، ليُرى مشهد الفاصلة */ const A = RayatArmies; A.finish = S2 => { const rk = A.ranking(S2), tied = [rk[0].team, rk[1].team]; S2.tie = { teams: tied, pts: {} }; return { tie: tied }; }; }); }
     if (key !== last) { last = key; stages[st] = (stages[st] || 0) + 1; seen[key] = (seen[key] || 0) + 1; due = seen[key] <= SHOTS ? (st === 'reveal' ? [26, 75] : st === 'march' ? [34, 62] : sub.startsWith('battle') ? [22] : sub.startsWith('end') ? [16, 34] : st === 'month' ? [45] : st === 'crown' ? [30] : st === 'retreat' ? [12, 30] : st === 'bini' ? [20] : st === 'tie' ? [18] : [14]).map(d => ({ at: steps + d, key, k })) : []; }
     for (const d of due.filter(d => d.at === steps && d.key === last)) { const name = String(++n).padStart(3, '0') + '-' + d.key.replace(/[|:]/g, '_').replace(/_+/g, '_') + '-w' + k.split('|')[2] + '.png'; await shot(name); console.log(`${(steps / 10).toFixed(0)}ث`, k, name); }
+    if (TY && steps % 4 === 0) await ty('العرض: ' + key);
     if (steps % 5 === 0) { const c = await check(); if (c && c.length) { c.forEach(x => { if (!bad.includes(x)) bad.push(x); }); } }
     if (UNTIL && st === UNTIL && !due.some(d => d.at >= steps)) break;
     if (st === 'crown' && sub === 'rank' && !due.some(d => d.at >= steps)) break;
@@ -55,5 +58,6 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   console.log('أخطاء الصفحة:', errs.length); errs.slice(0, 10).forEach(e => console.log('  ' + e));
   console.log('مشاهد علقت حتى انتهى مؤقتها:', late.length); late.slice(0, 12).forEach(e => console.log('  ' + e));
   console.log('اختلاف بين العرض والمشرف:', bad.length); bad.slice(0, 12).forEach(e => console.log('  ' + e));
-  await b.close(); srv.close(); process.exit(errs.length || late.length || bad.length ? 1 : 0);
+  if (TY) { console.log('عيوب الكتابة:', tyBad.length, `(نصوص فُحصت: ${p.__tyCount || 0})`); tyBad.slice(0, 60).forEach(e => console.log('  ' + e)); }
+  await b.close(); srv.close(); process.exit(errs.length || late.length || bad.length || tyBad.length ? 1 : 0);
 })();

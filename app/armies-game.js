@@ -47,7 +47,7 @@
 
     // ---------- الدخول والأدوار ----------
     join(pid, name, want) {
-      const s = this.s; name = String(name || '').trim().slice(0, 24) || 'مشارك'; let p = s.players[pid];
+      const s = this.s; name = ArmiesGame.safeName(name).slice(0, 24) || 'مشارك'; let p = s.players[pid];
       if (!p) { let team = want != null && s.teams[want] ? +want : null; if (team == null) { const c = s.teams.map(T => this.members(T.id).length); team = c.indexOf(Math.min(...c)); }
         p = s.players[pid] = { name, team, online: true, at: Object.keys(s.players).length + 1, ok: 0, n: 0 }; this.fixRoles(); this.changed(); }
       else { let ch = false; if (p.name !== name) { p.name = name; ch = true; } if (p.online === false) { p.online = true; ch = true; }
@@ -263,6 +263,8 @@
     if (good.length && rnd() < .8) { P.act = { k: 'attack', from: good[0].a.from, to: good[0].a.to, sea: !!good[0].a.sea }; if (A.validate(S, t, P)) P.act = { k: 'charge' }; }
     return P; };
 
+  /* اسم يكتبه متسابق: لا يبقى فيه إلا ما في خط ثمانية (لا رموز تعبيرية)، وأرقامه عربية */
+  ArmiesGame.safeName = v => String(v == null ? '' : v).replace(/[^\u0020-\u007E\u00AB\u00BB\u060C\u061B\u061F\u0621-\u063A\u0640-\u0655\u0660-\u0669\u0670\s]/g, '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim();
   ArmiesGame.DUR = DUR; ArmiesGame.PLANS = PLANS; ArmiesGame.LEVELS = LEVELS; ArmiesGame.BUZZ_WIN = BUZZ_WIN; ArmiesGame.BUZZ_COMP = BUZZ_COMP; ArmiesGame.READ_S = READ_S; ArmiesGame.CLOSE_MAX = CLOSE_MAX; ArmiesGame.BINI = BINI; ArmiesGame.SCENES = SCENES;
   G.ArmiesGame = ArmiesGame; if (typeof module !== 'undefined') module.exports = ArmiesGame;
 })(typeof window !== 'undefined' ? window : globalThis);

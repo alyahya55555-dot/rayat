@@ -47,6 +47,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   /* بين المشاهد: خريطة العرض = حالة المشرف (المالك والعدد والسور لكل أرض) */
   const check = () => p.evaluate(() => { const D = ADisplay, g = AHost.g, S = g.S, st = g.s.stage; if (!D.A || !S || D.running || !['decide', 'question', 'bini', 'tie'].includes(st) || D.wantKey !== D.keyOf(D.P) || D.P.stage !== st) return null; if (st === 'bini' && g.s.bini && g.s.bini.winner != null && (D.biniBusy || D.biniWon !== D.wantKey)) return null; const V = D.A.state, bad = []; if (!V) return ['لا حالة']; const hid = D.A.openHide();
     S.regions.forEach((r, i) => { const v = V.regions[i]; if ((v.owner == null ? null : v.owner) !== r.owner || v.army !== r.army || !!v.wall !== !!r.wall) bad.push(`${st} w${S.week} ${r.name}: العرض ${v.owner}/${v.army}/${+!!v.wall} والمشرف ${r.owner}/${r.army}/${+!!r.wall}`); });
+    /* في كل معركة مفتوحة: الواقفون في المشهد = الرقم المكتوب، لا جندي زائد ولا ناقص */ D.A.open.forEach(B => { const up = L => L.filter(u => u.visible && !u.userData.dead && !u.userData.fled).length, ua = up(B.units), ud = up(B.defs); if (ua !== Math.max(0, B.nA) || ud !== Math.max(0, B.nD)) bad.push(`${st} w${S.week} معركة ${S.regions[B.spec.to].name}: واقفون ${ua}/${ud} والرقم ${B.nA}/${B.nD}`); });
     const want = S.round ? S.round.battles.filter(B => !B.done).length : 0; if (D.A.open.length !== want) bad.push(`${st} w${S.week}: معارك مفتوحة في العرض ${D.A.open.length} وعند المشرف ${want}`); return bad; });
   const bad = [];
   while (steps * 100 < MINS * 60000) {

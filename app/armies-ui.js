@@ -45,7 +45,7 @@ const AU = (() => {
   const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'], LET = ['أ', 'ب', 'ج', 'د'];
   // ما ينفتح في كل شهر: [الأيقونة، الاسم، سطر الشرح]
   const UNL = () => { const C = RayatArmies.CFG; return {
-    expand: ['expand', 'التوسّع', 'خذوا أرضًا خالية تلاصق أرضكم'], sol: ['sol', 'التجنيد', `الجندي بـ${C.PRICE.sol} ذهب، ويغلو مع التكرار`], charge: ['charge', 'الحصاد', 'إجاباتكم ذهب مضاعف هذا الأسبوع'], move: ['move', 'نقل الجنود', 'بين أراضيكم المتجاورة، نقلتان في الأسبوع'],
+    expand: ['expand', 'التوسّع', 'خذوا أرضًا خالية تلاصق أرضكم'], sol: ['sol', 'التجنيد', `ثمن الجندي ${golds(C.PRICE.sol)}، ويغلو مع التكرار`], charge: ['charge', 'الحصاد', 'إجاباتكم ذهب مضاعف هذا الأسبوع'], move: ['move', 'نقل الجنود', 'بين أراضيكم المتجاورة، نقلتان في الأسبوع'],
     attack: ['attack', 'الهجوم', `من أرض فيها ${C.MIN_ATTACK} جنود فأكثر`], wall: ['wall', 'السور', 'يصدّ نصف ضربات المهاجم'], cat: ['cat', 'المنجنيق', `يزيد ضربتكم ${C.CAT_POW} مع كل سؤال`], sea: ['sea', 'الإنزال البحري', 'من الميناء إلى أي شاطئ'],
     castle: ['castle', 'القلعة', `${C.POINTS.castle} نقاط، وحاميتها ${C.NEUTRAL.castle} خلف سور`], capital: ['capital', 'سقوط العواصم', 'العاصمة تُفتح ويُنهب نصف ذهبها'], final: ['final', 'الحسم', 'كل الضربات مضاعفة'] }; };
   const GOODS = { sol: 'الجنود', wall: 'الأسوار', cat: 'المنجنيق' }, ROLE = { lead: 'القائد', gold: 'أمين الخزينة', army: 'قائد الجيش' };
@@ -62,8 +62,8 @@ const AU = (() => {
   const rname = (P, id) => { const r = base(P).S0.regions[id]; return r ? r.name : ''; };
   const actText = (P, a) => !a ? '' : a.k === 'attack' ? (a.sea ? 'إنزال بحري على ' : 'هجوم على ') + rname(P, a.to) : a.k === 'expand' ? 'توسّع إلى ' + rname(P, a.to != null ? a.to : a.r) : 'حصاد';
   const clock = sec => { sec = Math.max(0, Math.round(sec)); return N(Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')); };
-  const plural = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? N(n) + ' ' + few : N(n) + ' ' + many;
-  const sol = n => plural(n, 'جندي واحد', 'جنديان', 'جنود', 'جنديًا'), golds = n => plural(n, 'ذهبة', 'ذهبتان', 'ذهبات', 'ذهبة'), pts = n => plural(n, 'نقطة', 'نقطتان', 'نقاط', 'نقطة'), lands = n => plural(n, 'أرض واحدة', 'أرضان', 'أراضٍ', 'أرضًا');
+  const plural = (n, one, two, few, many, zero) => n === 0 ? 'بلا ' + (zero || few) : n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? N(n) + ' ' + few : N(n) + ' ' + many;
+  const sol = n => plural(n, 'جندي واحد', 'جنديان', 'جنود', 'جنديًا'), golds = n => plural(n, 'ذهبة', 'ذهبتان', 'ذهبات', 'ذهبة', 'ذهب'), pts = n => plural(n, 'نقطة', 'نقطتان', 'نقاط', 'نقطة'), lands = n => plural(n, 'أرض واحدة', 'أرضان', 'أراضٍ', 'أرضًا', 'أرض');
   /* عنوان بكشيدة: يثبّت المقاس الذي قيست له الكشيدة */
   const H = (text, role, px, cls = '', tag = 'div') => `<${tag} class="t-${role} ${cls}" style="font-size:${px.toFixed(1)}px">${esc(KX.kx(N(text), role, px))}</${tag}>`;
   const tname = t => `<span class="tc" style="--c:${esc(t.color)}"></span> ${esc(t.name)}`;

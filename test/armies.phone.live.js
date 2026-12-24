@@ -12,7 +12,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
   fs.mkdirSync(OUT, { recursive: true });
   const srv = http.createServer((q, s) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); }).listen(0);
   const url = `http://localhost:${srv.address().port}/dist/juyush.html`, b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } }), errs = [];
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: +process.env.DPR || 1 /* DPR=2 لصور أوضح */ }), errs = [];
   const watch = (p, who) => { p.on('pageerror', e => errs.push(who + ' PAGE ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n'))); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|ERR_CONNECTION|Failed to load resource/.test(m.text())) errs.push(who + ' CONSOLE ' + m.text()); }); };
   const T0 = new Date('2026-12-23T16:00:00').getTime(); await ctx.clock.install({ time: T0 });
   const host = await ctx.newPage(); watch(host, 'المشرف'); await host.goto(url + '#host'); await host.waitForSelector('#start');

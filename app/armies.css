@@ -65,7 +65,11 @@ select.in{appearance:none}option{background:#10303d;color:var(--txt)}
 .d-chip .sep{width:1px;align-self:stretch;background:var(--line)}
 .d-timer{position:absolute;top:calc(var(--u)*26);left:calc(var(--u)*30);background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--u)*16);padding:calc(var(--u)*8) calc(var(--u)*20);font-family:'TDisplay';font-weight:900;font-size:calc(var(--u)*40);line-height:1.3;color:var(--gold);min-width:calc(var(--u)*110);text-align:center;backdrop-filter:blur(6px)}
 .d-timer.low{color:#ffb4a6;border-color:rgba(239,122,102,.7)}
-.d-row{position:absolute;bottom:calc(var(--u)*26);left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u)*14);align-items:stretch;max-width:96vw}
+.d-row{position:absolute;bottom:calc(var(--u)*26);left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u)*14);align-items:stretch}
+/* بطاقات الفرق لا تنضغط فيخرج كلامها من حافتها؛ وإن لم يسعها العرض (ستة فرق، أو أسماء طويلة) تقاسمته بالتساوي ونزل آخر السطر إلى سطر ثانٍ */
+.d-row>.chip{flex:0 0 auto}
+.d-row.stack{width:96%}.d-row.stack>.chip{flex:1 1 0;min-width:0}
+.d-row.stack .chip .a{white-space:normal;text-wrap:balance}.d-row.stack .chip .a .dash{display:none}.d-row.stack .chip .a .gold{display:block}
 .chip{background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--u)*18);padding:calc(var(--u)*11) calc(var(--u)*18);min-width:calc(var(--u)*200);display:flex;align-items:center;gap:calc(var(--u)*12);backdrop-filter:blur(6px)}
 .chip .bar{width:calc(var(--u)*13);border-radius:calc(var(--u)*7);min-height:calc(var(--u)*46)}
 .chip .n{font-size:calc(var(--u)*24);font-weight:700;line-height:1.45;white-space:nowrap}
@@ -159,7 +163,7 @@ select.in{appearance:none}option{background:#10303d;color:var(--txt)}
 .ph-sum b{color:var(--txt)}
 .ph-err{margin-top:8px;background:rgba(239,122,102,.14);border:1px solid rgba(239,122,102,.5);border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;line-height:1.6;color:#ffd9d1}
 .ph-mates{display:flex;gap:8px;margin-top:8px}
-.ph-mate{flex:1;border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-weight:500;font-size:12px;line-height:1.55;color:var(--mut);min-width:0}.ph-mate b{display:block;color:var(--txt);font-size:13px;line-height:1.5;margin-bottom:2px}
+.ph-mate{flex:1;border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-weight:500;font-size:12px;line-height:1.55;color:var(--mut);min-width:0}.ph-mate b{display:block;color:var(--txt);font-size:13px;line-height:1.5;margin-bottom:4px}
 .ph-go{margin-top:10px;width:100%}
 .ph-stick{position:sticky;bottom:0;z-index:2;margin:10px -12px calc(-16px - env(safe-area-inset-bottom));padding:12px 12px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(var(--shc,9,24,33),0),rgba(var(--shc,9,24,33),.98) 12px)}.ph-sheet .ph-stick .ph-go,.ph-sheet .ph-stick .ph-okrow{margin-top:0}
 .ph-team.note{background:rgba(242,193,78,.16);border:1.5px solid rgba(242,193,78,.6);border-radius:14px;padding:6px 12px}.ph-team.note b{color:var(--gold);white-space:normal;font-size:14px;line-height:1.5}
@@ -231,7 +235,7 @@ select.in{appearance:none}option{background:#10303d;color:var(--txt)}
 /* الجوال القصير: زر الجرس أصغر والخيارات أضيق، فتُرى الخيارات الأربعة مع الزر بلا تمرير */
 @media (orientation:portrait) and (max-height:700px){
 .buzz{width:min(42vw,160px);height:min(42vw,160px);font-size:25px;margin:8px auto 20px;box-shadow:0 10px 0 #8a6113,0 18px 30px rgba(0,0,0,.45)}.buzz.lock{box-shadow:0 10px 0 #555}
-.po{padding:8px 12px;margin-bottom:6px;font-size:16px}.pq{font-size:17px;line-height:1.7;margin:4px 4px 8px}
+.po{padding:8px 12px;margin-bottom:6px;font-size:16px}.pq{font-size:17px;line-height:1.7;margin:7px 4px 8px}
 .unl-p{gap:5px;margin-top:8px}.unl-p .u1{padding:5px 12px}.unl-p .u1 svg.ic{width:24px;height:24px}.unl-p .u1 span{margin-top:4px;line-height:1.5}
 }
 @media (orientation:landscape) and (max-height:520px){.buzz{width:120px;height:120px;font-size:21px;margin:6px auto 16px;box-shadow:0 8px 0 #8a6113,0 14px 24px rgba(0,0,0,.45)}.buzz.lock{box-shadow:0 8px 0 #555}}

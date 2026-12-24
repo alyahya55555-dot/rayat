@@ -103,7 +103,7 @@
       const r = S.regions[b.r];
       if (b.k === 'sol') {
         const n = b.n | 0; if (n < 1) return fail('عدد غير صحيح'); if (!unlocked(S, 'sol')) return fail('التجنيد لم ينفتح');
-        if (st.sol + n > CFG.BUY_MAX) return fail('أقصى التجنيد في الجولة ' + CFG.BUY_MAX);
+        if (st.sol + n > CFG.BUY_MAX) return fail('أقصى التجنيد في الأسبوع ' + CFG.BUY_MAX);
         if (A(b.r) + n > capOf(r)) return fail('الأرض لا تسع أكثر من ' + capOf(r));
         const c = priceOf(S, t, 'sol') * n; if (c > st.gold) return fail('الذهب لا يكفي'); st.gold -= c; st.sol += n; st.army[b.r] = A(b.r) + n;
       } else if (b.k === 'wall' || b.k === 'cat') {
@@ -114,7 +114,7 @@
     }
     for (const m of P.moves || []) {
       const n = m.n | 0; if (!unlocked(S, 'move')) return fail('النقل لم ينفتح');
-      if (++st.moves > CFG.MOVES) return fail('نقلتان في الجولة فقط');
+      if (++st.moves > CFG.MOVES) return fail('نقلتان في الأسبوع فقط');
       if (!own(m.from) || !own(m.to) || m.from === m.to) return fail('النقل بين أراضيك');
       if (!S.regions[m.from].nb.includes(m.to)) return fail('النقل إلى أرض مجاورة');
       if (n < 1 || A(m.from) - n < 1) return fail('يبقى في الأرض حارس');
@@ -280,7 +280,7 @@
   function setMonth(S, i) {
     if (S.round) throw new Error('الجولة جارية'); S.month = i; const M = CFG.MONTHS[i], e = log(S, { t: 'month', key: M.key, name: M.name, unlock: M.unlock });
     if (i > 0 && M.key !== 'crown') {
-      const o = CFG.OFFERS[(S.seed + i) % CFG.OFFERS.length]; S.offer = { cheap: o[0], dear: o[1] }; log(S, { t: 'merchant', cheap: o[0], dear: o[1] });
+      let o = CFG.OFFERS[(S.seed + i) % CFG.OFFERS.length]; /* التاجر لا يعرض ما لم ينفتح بعد: يُؤخذ أول عرض تالٍ كلا طرفيه متاح */ for (let k = 0; k < CFG.OFFERS.length; k++) { const c = CFG.OFFERS[(S.seed + i + k) % CFG.OFFERS.length]; if (unlocked(S, c[0]) && unlocked(S, c[1])) { o = c; break; } } S.offer = { cheap: o[0], dear: o[1] }; log(S, { t: 'merchant', cheap: o[0], dear: o[1] });
       const cnt = S.teams.map(T => lands(S, T.id).length), mn = Math.min(...cnt), mx = Math.max(...cnt);
       // المدد: كل أرض تجنّد من أهلها، والعاصمة تزيد، وأقل الفرق أرضًا يُعان
       S.teams.forEach(T => { const aid = mn < mx && cnt[T.id] === mn ? CFG.REINF_AID : 0, cap = CFG.REINF_BASE + aid; const add = (r, k) => { const x = Math.max(0, Math.min(k, capOf(r) - r.army)); r.army += x; return x; }; let got = 0; lands(S, T.id).forEach(r => { got += add(r, CFG.REINF_PER); }); got += add(S.regions[T.cap], cap); log(S, { t: 'reinf', team: T.id, r: T.cap, per: CFG.REINF_PER, lands: cnt[T.id], cap, aid, n: got }); });

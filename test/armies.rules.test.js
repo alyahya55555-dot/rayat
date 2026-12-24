@@ -150,6 +150,7 @@ for (let n = 2; n <= 6; n++) for (const seed of [1, 7, 42]) {
   eq(S.regions[3].owner, 0, 'الأرض المسلَّمة للمهاجم'); eq(S.regions[5].army, C.START_ARMY + 4, 'وجيش المدافع نجا إلى أرض مجاورة'); throws(() => A.concede(S, 1), 'لا تسليم بلا هجوم'); A.ask(S, [1, 1]); A.ask(S, [1, 1]); A.endRound(S); eq(A.check(S).length, 0, 'سليمة'); }
 
 // 12) الشهر الجديد: المدد وسفينة التاجر
+{ let bad = 0; for (let sd = 0; sd < 12; sd++) { const S = fresh(); S.seed = sd; A.setMonth(S, 1); if ([S.offer.cheap, S.offer.dear].includes('cat')) bad++; } eq(bad, 0, 'التاجر لا يعرض المنجنيق قبل أن ينفتح'); }
 { const S = fresh(); S.regions[12].owner = 0; S.regions[12].army = 3; S.regions[1].army = C.CAP.land;
   A.setMonth(S, 1); eq(S.regions[2].army, C.START_ARMY + C.REINF_PER, 'كل أرض تجنّد من أهلها'); eq(S.regions[0].army, C.CAP_ARMY + C.REINF_PER + C.REINF_BASE, 'والعاصمة تزيد'); eq(S.regions[1].army, C.CAP.land, 'ولا مدد فوق السعة');
   eq(S.regions[7].army, C.CAP_ARMY + C.REINF_PER + C.REINF_BASE + C.REINF_AID, 'أقل الفرق أرضًا يُعان'); ok(S.offer && S.offer.cheap !== S.offer.dear, 'التاجر يعلن سعر الشهر');

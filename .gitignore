@@ -22,3 +22,5 @@ test/e2e/
 dist/site/
 dist/site-nosfx/
 dist/mut/
+dist/type/
+dist/live/

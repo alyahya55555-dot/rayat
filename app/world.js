@@ -245,7 +245,7 @@
       [-1, 1].forEach(k => add(new THREE.Mesh(new THREE.BoxGeometry(.022 * s, .022 * s, .006), mat('#ffd98a', { emissive: '#ffb54a', emissiveIntensity: .25 })), [k * w * .3, .016 * s + h * .6, d / 2 + .002], { to: g }));
       g.position.set(x, y, z); g.rotation.y = rotY; to.add(g); return g;
     }
-    function tower(x, y, z, r, h, roofCol, to = scene, reg = true) { if (reg) OBST.push({ k: 'برج', x, z, r });
+    function tower(x, y, z, r, h, roofCol, to = scene, reg = true) { if (reg) OBST.push({ k: 'برج', x, z, r, h: h * 1.25 /* (إضافة) ارتفاعه مع سقفه، لمن يحسب ما يحجب الكاميرا */ });
       const g = new THREE.Group();
       add(new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, h, 12), mat(C.stone, { flatShading: false })), [0, h / 2, 0], { to: g });
       for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(new THREE.Mesh(new THREE.BoxGeometry(r * .34, r * .32, r * .34), mat(C.stone)), [Math.cos(a) * r * .88, h + r * .13, Math.sin(a) * r * .88], { to: g }); }
@@ -392,11 +392,12 @@
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; scene.add(m); }
 
     // ---------- الأسماء ----------
-    function label(text, x, y, z, { size = 30, font = 'TSans', weight = 700, h = .03, sub, color = '#fff', stroke = 'rgba(12,28,24,.55)', sw = 6 } = {}) {
+    function label(text, x, y, z, { size = 30, font = 'TSans', weight = 700, h = .03, sub, color = '#fff', stroke = 'rgba(12,28,24,.55)', sw = 6, plate } = {}) {
       const dpr = 3, Hd = sub ? 92 : 64; const meas = document.createElement('canvas').getContext('2d'); meas.font = `${weight} ${size}px ${font}`; const Wd = Math.ceil(Math.max(meas.measureText(text).width, sub ? 120 : 0) + 40);
       const cv = document.createElement('canvas'); cv.width = Wd * dpr; cv.height = Hd * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-      const draw = (t, yy, f) => { g.font = f; g.lineJoin = 'round'; g.strokeStyle = stroke; g.lineWidth = sw; g.strokeText(t, Wd / 2, yy); g.fillStyle = color; g.fillText(t, Wd / 2, yy); };
+      if (plate) { /* (اختياري) لوحة مستديرة خلف الاسم */ const ph = Hd - 14; g.fillStyle = plate; g.beginPath(); if (g.roundRect) g.roundRect(4, 7, Wd - 8, ph, ph / 2); else g.rect(4, 7, Wd - 8, ph); g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1.5; g.stroke(); }
+      const draw = (t, yy, f) => { g.font = f; g.lineJoin = 'round'; if (!plate) { g.strokeStyle = stroke; g.lineWidth = sw; g.strokeText(t, Wd / 2, yy); } g.fillStyle = color; g.fillText(t, Wd / 2, yy); };
       draw(text, sub ? 34 : Hd / 2, `${weight} ${size}px ${font}`); if (sub) draw(sub, 70, `500 ${size * .55}px TSans`);
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; tx.minFilter = THREE.LinearMipmapLinearFilter;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true, sizeAttenuation: false })); sp.center.set(.5, 1); sp.scale.set(h * Wd / Hd, h, 1); sp.position.set(x, y, z); sp.renderOrder = 10; sp.userData.tw = (Wd - 34) / Wd; scene.add(sp); return sp;
@@ -659,8 +660,8 @@
       let to = cam.to; if (cam.follow) to = cam.follow(); if (camera.aspect < 1.25 && to && !to.ov) { const f = Math.min(2.2, Math.sqrt(1.7 / camera.aspect)); to = { pos: to.look.clone().addScaledVector(to.pos.clone().sub(to.look), f), look: to.look }; } /* شاشة طولية (جوال): اللقطة القريبة تبتعد على خطها نفسه فيتسع ما يُرى عرضًا ولا يملأ بيتٌ الصورة */
       const k = camEase(seg(W.time, cam.t0, cam.t0 + cam.d)); camNow.pos.lerpVectors(cam.from.pos, to.pos, k); camNow.look.lerpVectors(cam.from.look, to.look, k);
       // حارس التضاريس: إن حجب جبلٌ أو تلٌّ ما تنظر إليه الكاميرا ترتفع بنعومة حتى يظهر، ثم تعود
-      let need = terrNeed; if (actors.length && (++terrN % 3 === 0)) { need = 0; const tg = [camNow.look]; for (const o of scene.children) { if (tg.length > 30) break; if (o.userData && o.userData.kind && o.visible !== false && o.position.distanceToSquared(camNow.look) < 9) tg.push(o.position); }
-        for (const t of tg) for (let h = need; h <= 2.4 && terrBlock(camNow.pos, t, h); h += .1) need = h + .18; /* هامش أوسع: لا لقطة واحدة يلامس فيها الجبل الجنود */ terrNeed = need; } else if (!actors.length) need = terrNeed = 0; terrLift += (need - terrLift) * Math.min(1, rdt * (need > terrLift ? 9 : 2.5));
+      let need = terrNeed; if (actors.length && (++terrN % 3 === 0)) { need = 0; const tg = [camNow.look]; for (const o of scene.children) { if (tg.length > 30) break; if (o.userData && o.userData.kind && o.visible !== false && o.position.distanceToSquared(camNow.look) < 9 && !(W.terrGuard && W.terrGuard.skip && W.terrGuard.skip(o))) tg.push(o.position); }
+        for (const t of tg) for (let h = need; h <= 2.4 && terrBlock(camNow.pos, t, h); h += .1) need = h + .18; /* هامش أوسع: لا لقطة واحدة يلامس فيها الجبل الجنود */ terrNeed = need; } else if (!actors.length) need = terrNeed = 0; const TG = W.terrGuard; /* اختياري (حرب الجيوش): سقف للارتفاع وسرعة أهدأ؛ بدونه كما كان */ if (TG) need = Math.min(need, TG.max); terrLift += (need - terrLift) * Math.min(1, rdt * (need > terrLift ? (TG ? TG.rise : 9) : (TG ? TG.fall : 2.5)));
       camera.position.copy(camNow.pos); camera.position.y += terrLift; camera.lookAt(camNow.look);
       if (shakeA > 0) { const k = 1 - (W.time - shakeT0) / shakeD; if (k <= 0) shakeA = 0; else { const a = shakeA * k * k * K; camera.position.x += Math.sin(W.time * 61) * a; camera.position.y += Math.sin(W.time * 47 + 1) * a * .7; camera.position.z += Math.cos(W.time * 53) * a; } } }
     let terrLift = 0, terrNeed = 0, terrN = 0; // يُحسب كل ثالث إطار فقط، خفيف على الأداء

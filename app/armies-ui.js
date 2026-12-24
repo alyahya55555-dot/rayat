@@ -45,11 +45,13 @@ const AU = (() => {
   const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'], LET = ['أ', 'ب', 'ج', 'د'];
   // ما ينفتح في كل شهر: [الأيقونة، الاسم، سطر الشرح]
   const UNL = () => { const C = RayatArmies.CFG; return {
-    expand: ['expand', 'التوسّع', 'خذوا أرضًا خالية تلاصق أرضكم'], sol: ['sol', 'التجنيد', `الجندي بـ${C.PRICE.sol} ذهب، ويغلو مع التكرار`], charge: ['charge', 'الحصاد', 'إجاباتكم ذهب مضاعف هذه الجولة'], move: ['move', 'نقل الجنود', 'بين أراضيكم المتجاورة، نقلتان في الجولة'],
+    expand: ['expand', 'التوسّع', 'خذوا أرضًا خالية تلاصق أرضكم'], sol: ['sol', 'التجنيد', `الجندي بـ${C.PRICE.sol} ذهب، ويغلو مع التكرار`], charge: ['charge', 'الحصاد', 'إجاباتكم ذهب مضاعف هذا الأسبوع'], move: ['move', 'نقل الجنود', 'بين أراضيكم المتجاورة، نقلتان في الأسبوع'],
     attack: ['attack', 'الهجوم', `من أرض فيها ${C.MIN_ATTACK} جنود فأكثر`], wall: ['wall', 'السور', 'يصدّ نصف ضربات المهاجم'], cat: ['cat', 'المنجنيق', `يزيد ضربتكم ${C.CAT_POW} مع كل سؤال`], sea: ['sea', 'الإنزال البحري', 'من الميناء إلى أي شاطئ'],
     castle: ['castle', 'القلعة', `${C.POINTS.castle} نقاط، وحاميتها ${C.NEUTRAL.castle} خلف سور`], capital: ['capital', 'سقوط العواصم', 'العاصمة تُفتح ويُنهب نصف ذهبها'], final: ['final', 'الحسم', 'كل الضربات مضاعفة'] }; };
   const GOODS = { sol: 'الجنود', wall: 'الأسوار', cat: 'المنجنيق' }, ROLE = { lead: 'القائد', gold: 'أمين الخزينة', army: 'قائد الجيش' };
   const SKY = { settle: 'opening', march: 'friction', siege: 'war', capitals: 'siege', final: 'final', crown: 'crown' };
+  /* لون أرض الفريق على الجزيرة: الأزرق يُمال إلى النيلي كي لا تشبه أرضه البحر، والفيروزي يُغمَّق كي لا يشبه الأخضر ولا البحر، والبنفسجي يُزهى قليلًا */
+  const TINT = { '#2f6fdb': '#3b47e0', '#16a0a0': '#0a6375', '#8e4fb8': '#a64dff' }, wteams = L => L.map(t => ({ name: t.name, color: t.color, mark: t.name.replace(/^ال/, '')[0], tint: TINT[String(t.color).toLowerCase()] }));
   const cache = {};
   /* الخريطة وثوابتها (الأسماء والأنواع والمعالم) تُحسب مرة لكل (عدد فرق، بذرة) */
   const base = P => { const k = P.teams.length + ':' + P.mapSeed; if (!cache[k]) { const M = RayatMap.build(P.teams.length, P.mapSeed), S0 = RayatArmies.setup(M, P.teams.map(t => ({ name: t.name, color: t.color })), { seed: P.mapSeed }); cache[k] = { M, S0, key: k }; } return cache[k]; };
@@ -72,5 +74,5 @@ const AU = (() => {
   const safe = s => N(clean(s).replace(OUTG, '')).replace(/\s+/g, ' ').trim(); /* ما يكتبه الناس (اسم، بيني): يُحذف منه ما ليس في الخط */
   const bank = list => (list || []).map(q => Object.assign({}, q, { q: clean(q.q), c: (q.c || []).map(clean), f: q.f ? clean(q.f) : q.f })).filter(q => !OUT.test([q.q].concat(q.c, q.f || '').join(' ')));
   const digits = s => String(s || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
-  return { N, E, IC, ORD, LET, UNL, GOODS, ROLE, SKY, base, state, rname, actText, clock, plural, sol, golds, pts, lands, H, tname, digits, clean, safe, bank, OUT };
+  return { N, E, IC, ORD, LET, UNL, GOODS, ROLE, SKY, base, state, rname, actText, clock, plural, sol, golds, pts, lands, H, tname, digits, clean, safe, bank, OUT, TINT, wteams };
 })();

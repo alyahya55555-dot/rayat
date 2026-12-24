@@ -5,7 +5,7 @@
   'use strict';
   const RA = () => G.RayatArmies, SEC = 1000, MINUTE = 60000;
   // المدد بالثواني. مشاهد شاشة العرض (intro, month, reveal, march, answer, retreat, roundEnd) تنتهي بإشارة الشاشة إن وُجدت، وإلا بمدتها هذه
-  const DUR = { intro: 7, month: 9, monthMore: 3.5, decide: 40, decideNew: 15, more: 15, reveal: 6.5, march: 6.5, question: 20, answer: 4.2, volley: 4.2, fall: 5.5, retreat: 3, roundEnd: 6.5, buzz: 15, buzz2: 10, pick: 12, tieRes: 3.2, biniWin: 6 };
+  const DUR = { intro: 7, month: 9, monthMore: 3.5, decide: 40, decideNew: 15, more: 15, reveal: 6.5, march: 6.5, question: 20, answer: 4.2, volley: 4.2, fall: 5.5, swap: 4.5, retreat: 3, roundEnd: 6.5, buzz: 15, buzz2: 10, pick: 12, tieRes: 3.2, biniWin: 6 };
   // دقائق كل شهر من الخمسة (والتتويج خارجها): الخطط نفسها التي قاستها المحاكاة (game/armies-sim.js)
   const PLANS = { 40: [5, 8, 10, 10, 5], 50: [6, 10, 12, 13, 7], 60: [7, 12, 15, 16, 8], 90: [10, 18, 23, 25, 12] };
   const LEVELS = { easy: 'سهل', med: 'متوسط', hard: 'صعب', xhard: 'صعب جدًا' };
@@ -81,7 +81,7 @@
     /* تمديد: الدقائق تُزاد على الشهر الحالي وما بعده بنسبة أطوالها، فلا يتغير الرتم */
     extend(min = 5) { const s = this.s; if (!s.tplan || !this.S || s.stage === 'crown' || s.stage === 'lobby') return; const from = Math.min(this.S.month, s.tplan.length - 1), rest = s.tplan.slice(from), sum = rest.reduce((a, b) => a + b, 0);
       let left = min; rest.forEach((v, i) => { const add = i === rest.length - 1 ? left : Math.round(min * v / sum * 2) / 2; s.tplan[from + i] = v + add; left -= add; }); s.extra += min; this.say(`مُدّدت المسابقة ${min} دقائق`); this.changed(); }
-    endAfterRound(on = true) { const s = this.s; if (s.stage === 'lobby' || s.stage === 'crown') return; s.endAfter = !!on; this.say(on ? 'تنتهي المسابقة بعد هذه الجولة' : 'أُلغي الإنهاء بعد الجولة'); this.changed(); }
+    endAfterRound(on = true) { const s = this.s; if (s.stage === 'lobby' || s.stage === 'crown') return; s.endAfter = !!on; this.say(on ? 'تنتهي المسابقة بعد هذا الأسبوع' : 'أُلغي الإنهاء بعد الأسبوع'); this.changed(); }
 
     // ---------- الشهر ----------
     enterMonth(i) { const s = this.s, S = this.S, C = RA().CFG, before = S.regions.map(r => r.army), e0 = S.events.length; RA().setMonth(S, i); const M = C.MONTHS[i];
@@ -160,7 +160,9 @@
       o.battles.forEach(b => { if (!b.out) return; const where = this.rn(b.kind === 'land' ? b.to : b.out.r != null ? b.out.r : b.at[0]);
         if (b.out.t === 'conquer') this.say(`${this.tn(b.out.team)} يفتح ${where}${b.out.capital ? ' (عاصمة ' + this.tn(b.out.capital.of) + ')' : ''}`); else if (b.out.t === 'held' || b.out.t === 'repelled') this.say(`صمدت ${where}`); });
       const shown = o.battles.filter(b => s.close.includes(b.id)); s.ev = { id: ++s.evSeq, k: 'answer' }; s.stage = 'answer';
-      this.sceneTimer(DUR.answer + shown.length * DUR.volley + shown.filter(b => b.out).length * DUR.fall); this.changed(); }
+      /* وقت المشهد: المعارك المقرَّبة تُعرض واحدة بعد الأخرى، والبعيدة تُحسم معًا على الخريطة كاملة في الوقت نفسه؛ فالمشهد بطول الأطول منهما. ولكل معركة: الرمي، ثم ختامها إن انتهت، ووقت زائد إن كان الفتح قد يقع بجيش غير المعروض (أكثر من مهاجم، أو التقاء على الحد: يعود المعروض أولًا ثم يدخل الفاتح). كان ختام البعيدة غير محسوب فيُقطع دخول الفاتحين */
+      const durOf = b => DUR.volley + (b.out ? DUR.fall : 0) + (b.out && b.out.t === 'conquer' && (b.kind === 'field' || (b.atk || []).length > 1) ? DUR.swap : 0), near = shown.reduce((a, b) => a + durOf(b), 0), far = o.battles.filter(b => !s.close.includes(b.id)).reduce((a, b) => Math.max(a, durOf(b)), 0);
+      this.sceneTimer(DUR.answer + Math.max(near, far)); this.changed(); }
     // ما يجوز للفريق بين سؤالين: المهاجم يسحب جيشه، والمدافع يترك الأرض وينجو جيشه
     canWd(t) { const S = this.S, R = S && S.round, A = RA(), out = { w: false, c: false }; if (!R || R.stage === 'decide' || R.q >= R.nQ) return out;
       R.battles.forEach(B => { if (B.done) return; if (B.sides.some(x => x.team === t && x.n > 0 && !x.out)) out.w = true;

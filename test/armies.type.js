@@ -59,6 +59,8 @@ async function audit(page, where = '') {
 async function snap(page, file) {
   const html = await page.evaluate(() => {
     document.querySelectorAll('*').forEach(e => { if (e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.setAttribute('data-tyx', '1'); });
+    /* وما فوق القائمة المفرودة يتّسع معها (صفحة الجوال مثبّتة بطول الشاشة وتقطع ما زاد): فتُقاس كتابة القائمة كلها ولا تُحسب مقطوعة */
+    document.querySelectorAll('[data-tyx]').forEach(e => { for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) if (!a.hasAttribute('data-tyg')) a.setAttribute('data-tyg', getComputedStyle(a).position === 'fixed' ? 'f' : '1'); });
     document.querySelectorAll('input,textarea').forEach(e => e.setAttribute('data-tyv', e.value));
     /* ما غطّاه شيء فوقه (لوحة المشرف تحت الخريطة، الصفحة تحت نافذة) لا يُرى فلا يُقاس */
     const st = document.createElement('style'); st.textContent = '*{pointer-events:auto!important}'; document.head.appendChild(st);
@@ -71,6 +73,7 @@ async function snap(page, file) {
     if (cover) done.forEach(el => { if (!cover.contains(el)) el.setAttribute('data-tyo', '1'); });
     st.remove();
     const d = document.documentElement.cloneNode(true);
+    const grew = !!document.querySelector('[data-tyx]'); document.querySelectorAll('[data-tyg]').forEach(e => e.removeAttribute('data-tyg'));
     document.querySelectorAll('[data-tyx]').forEach(e => e.removeAttribute('data-tyx')); document.querySelectorAll('[data-tyv]').forEach(e => e.removeAttribute('data-tyv')); document.querySelectorAll('[data-tyo]').forEach(e => e.removeAttribute('data-tyo'));
     d.querySelectorAll('[data-tyo]').forEach(e => { e.removeAttribute('data-tyo'); e.setAttribute('data-audit', 'ignore'); });
     d.querySelectorAll('script,noscript').forEach(e => e.remove());
@@ -78,6 +81,8 @@ async function snap(page, file) {
     d.querySelectorAll('[data-ty]').forEach(e => e.removeAttribute('data-ty'));
     d.querySelectorAll('[data-tyv]').forEach(e => { e.setAttribute('value', e.getAttribute('data-tyv')); e.removeAttribute('data-tyv'); });
     d.querySelectorAll('[data-tyx]').forEach(e => { e.removeAttribute('data-tyx'); e.setAttribute('style', (e.getAttribute('style') || '') + ';max-height:none;height:auto;overflow:visible'); });
+    d.querySelectorAll('[data-tyg]').forEach(e => { const f = e.getAttribute('data-tyg') === 'f'; e.removeAttribute('data-tyg'); e.setAttribute('style', (e.getAttribute('style') || '') + (f ? ';position:absolute;bottom:auto;height:auto;min-height:100%;max-height:none;overflow:visible' : ';height:auto;max-height:none;overflow:visible;flex:0 0 auto')); });
+    if (grew) d.setAttribute('style', (d.getAttribute('style') || '') + ';height:auto;overflow:visible');
     const mb = d.querySelector('.modal-bg'); if (mb) { mb.setAttribute('style', (mb.getAttribute('style') || '') + ';position:absolute;min-height:100%;height:auto;inset:0 0 auto 0'); const m = mb.querySelector('.modal'); if (m) m.setAttribute('style', (m.getAttribute('style') || '') + ';max-height:none;overflow:visible'); }
     return '<!doctype html>\n' + d.outerHTML; });
   fs.writeFileSync(file, html);

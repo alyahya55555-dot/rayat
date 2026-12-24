@@ -296,6 +296,24 @@
       B.shownA = B.units.length; A.B = B; B.bA.userData.base = B.posA.clone(); B.bD.userData.base = B.posD.clone(); B.bA.userData.w = B.bD.userData.w = .6; A.opening = A.opening.filter(b => b !== B); A.open.push(B); return B; };
     /* الكاميرا إلى لقطة معركة مفتوحة */
     A.battleFocus = (B, d = 1) => { if (B && B.view) { kit.labelsOpacity(0, B.spec.to); kit.camTo(B.view, d); } };
+    /* لقطة قريبة لأرض واحدة تحت عنوان في أعلى الشاشة (التتويج وجائزة البيني): تُختار زاوية لا تدخل فيها راية ولا ساريتها تحت العنوان، وراية الأرض نفسها تُرى كلها */
+    A.landShot = (id, d = 1.3, o = {}) => { const I = R[id]; if (!I) return null; const f = V(I.x, groundY(I.x, I.z), I.z), base = kit.nearView(f, o.dist || 4.6, o.h || 3.2), off0 = base.pos.clone().sub(base.look), el = kit.renderer.domElement, Wp = el.clientWidth || 1280, Hp = el.clientHeight || 720, camT = camera.clone(), band = o.band || .25;
+      const pr = (x, y, z) => { _sv.set(x, y, z).project(camT); return [(_sv.x * .5 + .5) * Wp, (.5 - _sv.y * .5) * Hp, _sv.z]; }, inTitle = a => a[2] < 1 && a[1] > -Hp * .4 && ((a[1] < Hp * band && a[0] > Wp * .22 && a[0] < Wp * .78) || (a[1] < Hp * .13 && a[0] > Wp * .68));
+      const flags = M.regions.map(r => { const J = R[r.id]; if (!J.flagSpot) return null; const [fx, fz] = J.flagSpot; return { own: r.id === id, fx, fz, y0: J.flagY == null ? groundY(fx, fz) : J.flagY, h: J.flagH, fb: J.flagBig || 1 }; }).filter(Boolean);
+      const blocked = (c, q) => { for (let k = 1; k < 10; k++) { const u = k / 10 * .92, x = c.x + (q.x - c.x) * u, y = c.y + (q.y - c.y) * u, z = c.z + (q.z - c.z) * u; if (groundY(x, z) > y + .03) return true; } return false; };
+      let best = null; const dbg = [];
+      const pass = sides => { for (const ang of [0, .3, -.3, .6, -.6, .95, -.95, 1.35, -1.35, 1.8, -1.8, 2.4, -2.4, 3.14]) for (const scl of [1, 1.14, .88, 1.3, .76, .64, 1.45]) for (const tilt of [0, 1, 2, 3, 4]) for (const up of [0, .12, .24, .38, .55]) for (const side of sides) {
+        const c = Math.cos(ang), sn = Math.sin(ang), ty = [1, 1.2, 1.38, 1.54, 1.68][tilt], th = [1, .84, .68, .52, .38][tilt], off = V((off0.x * c - off0.z * sn) * th * scl, off0.y * ty * scl, (off0.x * sn + off0.z * c) * th * scl), look = base.look.clone(); look.y += up * scl; { const hl = Math.hypot(off.x, off.z) || 1; look.x += -off.z / hl * side * scl; look.z += off.x / hl * side * scl; } const pos = look.clone().add(off);
+        camT.position.copy(pos); camT.lookAt(look); camT.updateMatrixWorld(true); camT.matrixWorldInverse.copy(camT.matrixWorld).invert();
+        let sc = Math.abs(ang) * .55 + Math.abs(scl - 1) * 2.2 + tilt * .45 + up * 1.4 + Math.abs(side) * .8, nT = 0, ownBad = 0;
+        flags.forEach(F => { const ry = Math.atan2(pos.x - F.fx, pos.z - F.fz) + .3; let hit = false; for (const hh of [1, .8, .6, .4]) if (inTitle(pr(F.fx, F.y0 + F.h * hh, F.fz))) hit = true; for (const u of [.12, .25, .38]) if (inTitle(pr(F.fx + u * F.fb * Math.cos(ry), F.y0 + F.h - .07 * F.fb, F.fz - u * F.fb * Math.sin(ry)))) hit = true; if (hit) nT++;
+          if (F.own) { const t = pr(F.fx, F.y0 + F.h + .16, F.fz), g = pr(F.fx, F.y0, F.fz); if (t[2] >= 1 || t[1] < Hp * (band + .02) || t[0] < Wp * .12 || t[0] > Wp * .88 || g[1] > Hp * .84) ownBad = 1; if (blocked(pos, V(F.fx, F.y0 + F.h * .5, F.fz)) || blocked(pos, f)) ownBad += 2; } });
+        const ctr = pr(f.x, f.y, f.z), offC = Math.abs(ctr[0] - Wp * .5) / Wp + Math.max(0, Math.abs(ctr[1] - Hp * .6) / Hp - .12);
+        sc += nT * 4 + ownBad * 9 + offC * 3; if (A.debugView) dbg.push([+ang.toFixed(2), scl, tilt, up, nT, ownBad, +sc.toFixed(2), side]);
+        if (!best || sc < best.sc) best = { sc, pos, look, nT, ownBad }; } };
+      pass([0]); if (best.nT || best.ownBad) pass([.4, -.4, .8, -.8, 1.2, -1.2]); /* لم تصفُ زاوية: يُزاح المنظر يمينًا أو يسارًا قليلًا */
+      if (A.debugView) A.debugView.push(['landShot', id, best && [best.sc, best.nT, best.ownBad], dbg.sort((x, y) => x[6] - y[6]).slice(0, 6)]);
+      const view = { pos: best.pos, look: best.look }; kit.camTo(view, d); return view; };
     /* إغلاق معركة بلا مشهد (إعادة ضبط الشاشة، أو تبديل الجيش المعروض) */
     A.battleDrop = (B, keep) => { if (!B) return; [...B.units, ...B.defs].forEach(kit.disposeUnit); B.arrows.forEach(s => { if (s.m) scene.remove(s.m); }); scene.remove(B.bA); scene.remove(B.bD); if (B.rub) scene.remove(B.rub); if (B.ship) scene.remove(B.ship); A.open = A.open.filter(b => b !== B); if (A.B === B) A.B = A.open[A.open.length - 1] || null; const to = B.spec.to; delete A.tint[to]; if (!B.spec.field) { delete A.noTents[to]; delete A.noBadge[to]; } if (!keep && A.state) A.sync(A.state, openHide(B)); };
     A.dropAll = () => { A.open.slice().forEach(b => A.battleDrop(b, true)); A.busy = W.busy = false; if (A.state) A.sync(A.state, {}); };

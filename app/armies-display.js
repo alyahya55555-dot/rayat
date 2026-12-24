@@ -86,7 +86,7 @@ const ADisplay = {
   async light(P) { if (!this.W || this.running) return; const S = AU.state(P); if (P.stage === 'lobby' || P.stage === 'decide') { this.A.sync(S, this.A.openHide()); this.vis = S; if (P.stage === 'decide') this.visTag = 'pre:' + P.week; }
     /* البيني: الكاميرا تذهب إلى عاصمة الفائز وجنود الجائزة يدخلونها واحدًا بعد واحد */
     if (P.stage === 'bini' && P.bini && P.bini.winner != null && this.biniWon !== this.wantKey) { const key = this.biniWon = this.wantKey, cap = P.teams[P.bini.winner].cap, ok = () => key === this.wantKey && this.P && this.P.stage === 'bini'; this.biniBusy = true;
-      try { await this.wait(1.6); if (ok()) { this.biniCam = key; this.render(); this.W.focusRegion(cap, 1.3); await this.wait(1.5); } if (ok()) { const S2 = AU.state(this.P); this.A.syncGrow(S2, this.A.openHide()); this.vis = S2; SFX.play('harvest', .2); await this.wait(1.8); } } finally { this.biniBusy = false; } } },
+      try { await this.wait(1.6); if (ok()) { this.biniCam = key; this.render(); this.A.landShot(cap, 1.3); await this.wait(1.5); } if (ok()) { const S2 = AU.state(this.P); this.A.syncGrow(S2, this.A.openHide()); this.vis = S2; SFX.play('harvest', .2); await this.wait(1.8); } } finally { this.biniBusy = false; } } },
   async scIntro(P, step) { this.sub = 'intro'; this.render(); this.A.sync(AU.state(P), {}); this.sky = 'opening'; await step(() => this.W.phase({ key: 'opening', hold: 5.6 })); },
   async scMonth(P, step) { const ev = P.ev, W = this.W, A = this.A; this.sub = 'month'; this.render(); const sky = AU.SKY[ev.key] || 'opening'; this.sky = sky;
     const add = (async () => { await this.wait(2.5); const S = AU.state(P); A.syncGrow(S, {}); this.vis = S; })();
@@ -138,7 +138,7 @@ const ADisplay = {
     const bg = Promise.all(far.map(B => step(() => A.battleEnd(B, 'held', fin(B), { noCam: true }))));
     for (let i = 0; i < near.length; i++) { const B = near[i]; this.sub = 'end:' + B.id; this.info = { B, end: { t: B.kind === 'field' ? 'draw' : 'held', land: B.spec.to, time: true } }; this.render(); A.battleFocus(B, .8); await step(() => this.wait(.7)); await step(() => A.battleEnd(B, 'held', fin(B), { stay: i < near.length - 1 })); }
     await bg; this.sub = 'sum'; this.info = null; this.render(); W.overview(1.2); await step(() => this.wait(1)); },
-  async scCrown(P, step) { const W = this.W; await this.reconcile(P); this.sub = 'win'; this.render(); const cap = P.teams[P.winner] && P.teams[P.winner].cap; if (cap != null) W.focusRegion(cap, 2.4); await step(() => this.wait(6)); this.sub = 'rank'; this.render(); W.overview(3); },
+  async scCrown(P, step) { const W = this.W; await this.reconcile(P); this.sub = 'win'; this.render(); const cap = P.teams[P.winner] && P.teams[P.winner].cap; if (cap != null) this.A.landShot(cap, 2.4, { band: .29 }); await step(() => this.wait(6)); this.sub = 'rank'; this.render(); W.overview(3); },
   // ---------- الطبقة المكتوبة ----------
   set(id, html, cls = '') { const el = $('#' + id, this.root); if (!el) return; const k = cls + '|' + html; if (this.slot[id] === k) return; this.slot[id] = k; el.className = html ? cls : 'hide'; el.innerHTML = html; this.dirty = true; },
   team(P, t) { return t == null || t < 0 ? { name: 'الأهالي', color: this.NEUC } : P.teams[t]; },

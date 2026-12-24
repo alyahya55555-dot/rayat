@@ -182,5 +182,8 @@ node rayat.syncdelta.test.js && node rayat.phase1.test.js   # الاتصال: إ
 node ../game/sim.js 200   # محاكاة التوازن (13 سيناريو)
 node armies.rules.test.js && node armies.fuzz.test.js 1500   # قواعد «حرب الجيوش»
 node armies.look.test.js   # شكل «حرب الجيوش»: لا تصادم ولا تراكب على ست خرائط
+node armies.game.test.js   # تسلسل مسابقة «حرب الجيوش» بلاعبين آليين
+node armies.type.test.js   # كتابة «حرب الجيوش» كلها بخط ثمانية (يشغّل مسابقة كاملة على العرض والمشرف وأربعة جوالات)
+TOTAL=40 WD=1 BINI=6 TIE=9 node armies.live.js 46 && node armies.phone.live.js   # مسابقة كاملة في متصفح حقيقي (TEAMS=2..6، SEED=خريطة أخرى)
 node ../game/armies-sim.js 200   # محاكاة «حرب الجيوش» (16 حالة)
 ```

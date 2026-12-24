@@ -5,6 +5,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), OUT = process.env.OUT || path.join(ROOT, 'dist/live-phone');
 const TY = process.env.TYPE ? require('./armies.type') : null, tyBad = [];
+const PSZ = (([w, h]) => ({ width: w, height: h }))((process.env.PHONE || '390x844').split('x').map(Number)); /* PHONE=844x390 للجوال بالعرض، PHONE=360x640 لجوال صغير */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
 (async () => {
@@ -16,7 +17,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; con
   const T0 = new Date('2026-12-23T16:00:00').getTime(); await ctx.clock.install({ time: T0 });
   const host = await ctx.newPage(); watch(host, 'المشرف'); await host.goto(url + '#host'); await host.waitForSelector('#start');
   const code = await host.evaluate(() => AHost.g.s.code), NAMES = ['سالم', 'فهد', 'ماجد', 'ناصر'], ph = [];
-  for (let i = 0; i < 4; i++) { const p = await ctx.newPage(); watch(p, NAMES[i]); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(url + '#join-' + code); await p.waitForSelector('#pname'); ph.push(p); await new Promise(r => setTimeout(r, 400)); }
+  for (let i = 0; i < 4; i++) { const p = await ctx.newPage(); watch(p, NAMES[i]); await p.setViewportSize(PSZ); await p.goto(url + '#join-' + code); await p.waitForSelector('#pname'); ph.push(p); await new Promise(r => setTimeout(r, 400)); }
   await ctx.clock.pauseAt(T0 + 60000); const run = ms => ctx.clock.runFor(ms);
   let n = 0; const shot = async (p, name) => { await run(700); await p.evaluate(() => { const W = APhone.MW; if (W && !W.__st) { W.__st = 1; W.stop(); W.start = () => { }; setInterval(() => { if (APhone.mapOn()) W.step(1 / 15, false); }, 66); } if (W && APhone.mapOn()) W.step(0, true); }); const f = String(++n).padStart(2, '0') + '-' + name + '.png'; await p.screenshot({ path: path.join(OUT, f) }); if (TY) { (await TY.audit(p, 'الجوال: ' + name)).forEach(x => { if (!tyBad.includes(x)) tyBad.push(x); }); await TY.snap(p, path.join(OUT, f.replace('.png', '.html'))); tyN += 1; } return f; };
   let tyN = 0; const tyAll = async () => { if (!TY) return; for (const p of [...ph, host]) (await TY.audit(p, p === host ? 'المشرف' : 'الجوال')).forEach(x => { if (!tyBad.includes(x)) tyBad.push(x); }); };

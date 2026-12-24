@@ -20,7 +20,10 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   if (process.env.TOTAL) { await p.click(`[data-set="total"][data-v="${process.env.TOTAL}"]`); await run(100); }
   if (process.env.SEED) { for (let i = 0; i < +process.env.SEED; i++) { await p.click('#reseed'); await run(80); } }
   const ty = async (where, file) => { if (!TY) return; (await TY.audit(p, where)).forEach(x => { if (!tyBad.includes(x)) tyBad.push(x); }); if (file) await TY.snap(p, path.join(OUT, file.replace('.png', '.html'))); };
-  await p.click('#bots'); await run(300); await p.screenshot({ path: path.join(OUT, '00-lobby.png') }); await ty('المشرف: الانتظار', '00-lobby.png');
+  await p.click('#bots'); await run(300);
+  /* PER=عدد: يكمل كل فريق إلى هذا العدد من المتسابقين التجريبيين (25 = مئة لاعب في أربع فرق) ليُرى الازدحام والتحمّل */
+  if (process.env.PER) { await p.evaluate(per => { const g = AHost.g; g.s.teams.forEach((t, i) => { for (let k = 3; k < per; k++) g.join('bot-' + i + '-' + k, 'تجريبي ' + AU.N(100 + i * per + k), i); }); }, +process.env.PER); await run(300); }
+  await p.screenshot({ path: path.join(OUT, '00-lobby.png') }); await ty('المشرف: الانتظار', '00-lobby.png');
   await p.click('#start'); await run(200); await p.click('#maphere'); await run(600);
   // العالم بلا حلقة رسم: يتقدم بخطوات ثابتة من الساعة الافتراضية
   await p.evaluate(() => { const W = ADisplay.W; W.stop(); W.start = () => { }; window.__stepper = setInterval(() => { W.step(1 / 30, false); }, 33); window.__late = []; window.__bad = [];

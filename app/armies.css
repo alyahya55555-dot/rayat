@@ -200,7 +200,7 @@ select.in{appearance:none}option{background:#10303d;color:var(--txt)}
 .swatch{width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid rgba(255,255,255,.5);flex:none}
 .tcard{border-top:5px solid var(--c)}
 .tcard .mem{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.mem .m1{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:4px 10px 6px;font-weight:500;font-size:13px;line-height:1.6;display:inline-flex;gap:9px;align-items:center}
+.mem .m1{background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:10px;padding:4px 10px 6px;font-weight:500;font-size:13px;line-height:1.6;display:inline-flex;gap:9px;align-items:center}.mem .m1.more{border-style:dashed;color:var(--gold);cursor:pointer}
 .mem .m1.off{opacity:.45}.mem .m1 i{font-style:normal;font-weight:700;font-size:12px;line-height:1.5;color:var(--gold)}
 .keybox{background:rgba(95,208,143,.12);border:1px solid rgba(95,208,143,.5);border-radius:14px;padding:10px 14px;font-family:'TText';font-weight:500;font-size:16px;line-height:1.8}
 .bini{display:flex;flex-direction:column;gap:4px;text-align:right;align-items:stretch;justify-content:flex-start;flex:none;padding:10px 14px} /* لا تنكمش داخل القائمة: كل بطاقة بارتفاع نصّها */

@@ -12,11 +12,11 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const srv = http.createServer((q, s) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); s.end(d); }); }).listen(0);
-  const port = srv.address().port, b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: +process.env.DPR || 1 }), errs = [];
+  const port = srv.address().port, b = await chromium.launch(Object.assign({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }, /^https:/.test(process.env.URL || '') && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {})), p = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: +process.env.DPR || 1 }), errs = [];
   p.on('pageerror', e => { errs.push('PAGE ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 4).join('\n')); }); p.on('console', m => { if (m.type() === 'error' && !/WebSocket|ERR_CONNECTION|Failed to load resource/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
   await p.addInitScript(() => { window.JUYUSH_CAPTURE = true; });
   await p.clock.install({ time: new Date('2026-12-23T16:00:00') });
-  await p.goto(`http://localhost:${port}/dist/juyush.html#host`); await p.waitForSelector('#start'); await p.clock.pauseAt(new Date('2026-12-23T16:00:05'));
+  await p.goto((process.env.URL || `http://localhost:${port}/dist/juyush.html`) + '#host'); /* URL=… لتجربة صفحة منشورة أو نسخة الرابط الثابت */ await p.waitForSelector('#start'); await p.clock.pauseAt(new Date('2026-12-23T16:00:05'));
   const run = ms => p.clock.runFor(ms);
   if (process.env.TEAMS) { await p.click(`[data-set="n"][data-v="${process.env.TEAMS}"]`); await run(100); }
   if (process.env.TOTAL) { await p.click(`[data-set="total"][data-v="${process.env.TOTAL}"]`); await run(100); }

@@ -85,21 +85,19 @@ if(ov){$('.x',ov).addEventListener('click',closeOv);D.addEventListener('keydown'
     [1-sm(.10,.22,p),sm(.30,.42,p)*(1-sm(.56,.66,p)),sm(.78,.91,p)].forEach(function(o,i){t[i].style.opacity=o.toFixed(3);t[i].style.pointerEvents=o>.5?'':'none'})}
   jobs.push(paint);im.addEventListener('load',function(){last=-1;ask()});paint()})();
 
-/* ── الذبيحة: الضيف، ثم نار حاتم والأبيات بيتًا بعد بيت، ثم تُمدّ السفرة ── */
-(function(){var s=$('.sheet.dhab');if(!s)return;var n=$('.dst .nar',s),g=$('.dgl',s),tr=$('.dtr',s),vp=$('.dvp',s),vr=$('.dvr',s),L=$$('p,cite',vr),cp=$('.dcp',s),gs=$('.dhf',s),pa=$('.dfp',s),pb=$('.dft',s),fg=$('.fog',s),c=$('.dsp',s),last=-9,P0=0;
+/* ── ضيف السفرة: يظهر، ثم نار حاتم والأبيات بيتًا بعد بيت ── */
+(function(){var s=$('.sheet.dhab');if(!s)return;var n=$('.dst .nar',s),vr=$('.dst .dvr',s),L=$$('p,cite',vr),gs=$('.dst .dhf',s),pa=$('.dfp',s),c=$('.dsp',s),last=-9,P0=0;
   function vis(e,o){e.style.visibility=o<=0?'hidden':''}
   function paint(){var r=s.getBoundingClientRect(),h=vh();if(r.top>h||r.bottom<0)return;var p=-r.top/h;if(Math.abs(p-last)<.0006)return;last=p;P0=p;
     /* الضيف يرحل حين تشتعل النار */
-    var a=1-sm(.40,.66,p);gs.style.transform='translate3d(0,'+(-sm(.36,.70,p)*h*.10).toFixed(1)+'px,0) scale('+(1-.08*sm(.36,.70,p)).toFixed(4)+')';gs.style.filter='';[gs,pa,pb].forEach(function(e){vis(e,a)});$('.rg',gs).parentNode.style.setProperty('opacity',a<1?a.toFixed(3):'');[pa,pb].forEach(function(e){e.style.opacity=a<1&&!(e===pa?s.classList.contains('met'):!s.classList.contains('met'))?a.toFixed(3):''});
-    var q=sm(1.62,2.02,p),f=sm(.44,.78,p);n.style.transform='translate3d(0,'+(5*(1-f)-7*q).toFixed(2)+'%,0) scale('+(1.02+.05*p).toFixed(4)+')';n.style.opacity=(f*(1-q)).toFixed(3);vis(n,f*(1-q));
-    L.forEach(function(x,i){var o=i<4?sm(.64+i*.15,.80+i*.15,p):sm(1.24,1.36,p);x.style.opacity=o.toFixed(3);x.style.transform='translateY('+((1-o)*14).toFixed(1)+'px)'});var v0=1-sm(1.54,1.72,p);vr.style.opacity=v0.toFixed(3);vis(vr,p<.6?0:v0);
-    var t=cl((p-1.58)/.62,0,1),z=1-Math.pow(1-t,3);tr.style.opacity=sm(.0,.18,t).toFixed(3);vis(tr,t);tr.style.transform='translate3d(0,'+((1-z)*h*.86).toFixed(1)+'px,0) rotate('+(-118*(1-z)).toFixed(2)+'deg) scale('+(.84+.16*z).toFixed(4)+')';
-    g.style.opacity=sm(1.6,2.1,p).toFixed(3);vp.style.opacity=(sm(1.9,2.3,p)*.8).toFixed(3);var w=sm(2.05,2.34,p);cp.style.opacity=w.toFixed(3);vis(cp,w);if(W.__dhab)W.__dhab(p)}
+    var a=1-sm(.40,.66,p),f=sm(.44,.78,p);gs.style.transform='translate3d(0,'+(-sm(.36,.70,p)*h*.10).toFixed(1)+'px,0) scale('+(1-.08*sm(.36,.70,p)).toFixed(4)+')';[gs,pa].forEach(function(e){vis(e,a);e.style.opacity=a<1?a.toFixed(3):''});
+    n.style.transform='translate3d(0,'+(5*(1-f)).toFixed(2)+'%,0) scale('+(1.02+.05*p).toFixed(4)+')';n.style.opacity=f.toFixed(3);vis(n,f);
+    L.forEach(function(x,i){var o=i<4?sm(.64+i*.13,.79+i*.13,p):sm(1.14,1.26,p);x.style.opacity=o.toFixed(3);x.style.transform='translateY('+((1-o)*14).toFixed(1)+'px)'});vis(vr,p<.6?0:1);if(W.__dhab)W.__dhab(p)}
   jobs.push(paint);
   /* شرر النار، وفورة عند ظهور الضيف */
   if(!still&&'IntersectionObserver' in W){var x=c.getContext('2d'),S=[],B=[],on=false,lt=0,w=0,h2=0,d=1,i;
     function size(){var r=c.getBoundingClientRect();d=Math.min(2,W.devicePixelRatio||1);w=r.width;h2=r.height;if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h2*d)}}
-    function born(o,a){var f=1-sm(1.5,1.9,P0);o.x=w*(Math.random()<f?.39+(Math.random()-.5)*.20:.04+Math.random()*.92);o.y=h2*(f>.5?.585:.64+Math.random()*.08);o.v=(.07+Math.random()*.16)*h2;o.a=a?-Math.random()*3.4:0;o.l=2.2+Math.random()*3;o.f=1.2+Math.random()*2.6;o.p=Math.random()*6.3;o.m=(.006+Math.random()*.022)*w;o.s=.7+Math.random()*1.3;o.g=Math.random()<.34+.66*f}
+    function born(o,a){var f=1;o.x=w*(Math.random()<f?.39+(Math.random()-.5)*.20:.04+Math.random()*.92);o.y=h2*(f>.5?.585:.64+Math.random()*.08);o.v=(.07+Math.random()*.16)*h2;o.a=a?-Math.random()*3.4:0;o.l=2.2+Math.random()*3;o.f=1.2+Math.random()*2.6;o.p=Math.random()*6.3;o.m=(.006+Math.random()*.022)*w;o.s=.7+Math.random()*1.3;o.g=Math.random()<.34+.66*f}
     for(i=0;i<52;i++)S.push({});
     W.__dhabBurst=function(){if(!w)size();for(var i=0;i<64;i++){var t=Math.random()*6.283,r=.30*w*(.9+Math.random()*.2);B.push({x:w*.5+Math.cos(t)*r,y:h2*.375+Math.sin(t)*r,vx:Math.cos(t)*w*(.10+Math.random()*.42),vy:Math.sin(t)*w*(.10+Math.random()*.42)-w*.10,a:0,l:.8+Math.random()*1.3,s:.8+Math.random()*1.6})}};
     function line(X1,y1,X,y,k,al,s0){x.strokeStyle='rgba(255,'+Math.round(206-96*k)+','+Math.round(128-84*k)+','+al.toFixed(3)+')';x.lineWidth=s0;x.beginPath();x.moveTo(X1,y1);x.lineTo(X,y);x.stroke()}

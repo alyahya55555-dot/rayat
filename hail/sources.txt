@@ -1,0 +1,9 @@
+مصادر الصور والخرائط في ملفي رحلة حايل ٤٨هـ
+Image and map credits
+
+- وكالة الأنباء السعودية، منصة الصور السعودية (Saudi Press Agency)
+- روح السعودية (Visit Saudi)، وهيئة التراث
+- Unsplash, Pexels
+- Map lines: © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)
+- Satellite imagery: Sentinel-2 cloudless by EOX IT Services GmbH (https://s2maps.eu), contains modified Copernicus Sentinel data
+- Terrain: open elevation data (Copernicus DEM / SRTM)

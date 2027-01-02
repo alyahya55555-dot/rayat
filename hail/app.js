@@ -63,6 +63,7 @@ if(ov){$('.x',ov).addEventListener('click',closeOv);D.addEventListener('keydown'
     var f=INFO[k],hid=GAME&&f&&!(M&&M.seen().indexOf(k)>=0);if(f){$('.h3',card).textContent=hid?f[3]:f[0];$('.lb',card).textContent=hid?'ينقشع ضبابه حيث يمرّ إصبعك.':f[1];var go=$('a',card);go.setAttribute('href',GAME?'#mawadi':'#'+f[2]);go.style.display=hid||GAME?'none':''}card.classList.toggle('on',!!f)}
   chips.forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-k'))})});
   $$('a[data-pin]',m).forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();pick(a.getAttribute('data-pin'))})});
+  m.addEventListener('lighttap',function(e){pick(e.detail)});
   W.__map={pick:pick,get:function(){return M}};
   if('IntersectionObserver' in W)new IntersectionObserver(function(es,o){if(es.some(function(x){return x.isIntersecting})){o.disconnect();start()}},{rootMargin:'1400px 0px'}).observe(s);else start()})();
 
@@ -112,7 +113,7 @@ $$('.swp').forEach(function(w){var f=$$('figure',w),box=w.parentNode,tr=$('.tr',
   if(tr)f.forEach(function(_,i){var b=D.createElement('button');b.type='button';b.setAttribute('aria-label',(f[i].getAttribute('data-t')||'')+'، صورة '+ar(i+1)+' من '+ar(f.length));b.addEventListener('click',function(){to(i)});tr.appendChild(b);nb.push(b)});
   else nb.forEach(function(b,i){b.addEventListener('click',function(){to(i)})});
   if(nm){var nw=function(){box.style.setProperty('--nw',nm.offsetHeight+'px')};nw();W.addEventListener('resize',nw);if(D.fonts&&D.fonts.ready)D.fonts.ready.then(nw);
-    if(!still&&'IntersectionObserver' in W)new IntersectionObserver(function(es,o){es.forEach(function(x){if(x.isIntersecting){o.disconnect();if(!w.scrollLeft)w.classList.add('ndg');setTimeout(function(){w.classList.remove('ndg')},2200)}})},{threshold:.7}).observe(w)}
+}
   function to(i){i=cl(i,0,f.length-1);w.classList.remove('ndg');var far=Math.abs(i-cur)>2;if(far&&!still){f[i].classList.remove('in');void f[i].offsetWidth;f[i].classList.add('in')}w.scrollTo({left:f[i].offsetLeft,behavior:still||far?'auto':'smooth'})}
   function mark(){nb.forEach(function(b,i){b.setAttribute('aria-current',i===cur)});if(ab.length){ab[0].disabled=cur===0;ab[1].disabled=cur===f.length-1}
     /* الصورتان التاليتان تُحمّلان قبل الوصول */
@@ -128,6 +129,7 @@ $$('.swp').forEach(function(w){var f=$$('figure',w),box=w.parentNode,tr=$('.tr',
   jobs.push(function(){if(own)return;var b=r.getBoundingClientRect(),h=vh();if(b.top>h||b.bottom<0)return;var p=cl((h-b.top)/(h+b.height),0,1);ty=.06+p*.80;tx=.50+Math.sin(p*7.2)*.24;req()});
   function pt(e){var b=r.getBoundingClientRect();tx=cl((e.clientX-b.left)/b.width,0,1);ty=cl((e.clientY-b.top)/b.height,0,1);if(!own){own=true;r.parentNode.classList.add('used')}req()}
   r.parentNode.addEventListener('pointerdown',function(e){if(e.target.closest('a,button'))return;on=true;pt(e)});r.parentNode.addEventListener('pointermove',function(e){if(on||e.pointerType==='mouse')pt(e)});['pointerup','pointercancel'].forEach(function(n){r.parentNode.addEventListener(n,function(){on=false})});
+  W.__rock=function(X,Y){if(own)return;tx=cl(X,0,1);ty=cl(Y,0,1);req()};
   new IntersectionObserver(function(es){es.forEach(function(q){if(!q.isIntersecting)own=false})}).observe(r)})();
 
 /* ── جولة داخل المجلس ── */
@@ -144,16 +146,15 @@ $$('.swp').forEach(function(w){var f=$$('figure',w),box=w.parentNode,tr=$('.tr',
     [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,two?gl.REPEAT:gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(function(p){gl.texParameteri(gl.TEXTURE_2D,p[0],p[1])});
     var Q=gl.getUniformLocation(P,'q'),L=gl.getUniformLocation(P,'l');gl.uniform2f(L,LAT[0],LAT[1]);
     draw=function(){var r=t.getBoundingClientRect(),d=Math.min(2.5,W.devicePixelRatio||1),w=Math.round(r.width*d),h=Math.round(r.height*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}gl.viewport(0,0,w,h);var f=Math.tan(.66),g=f*h/w;gl.uniform4f(Q,yaw,pit,f,g);gl.drawArrays(gl.TRIANGLES,0,3)};
-    ready=true;draw();t.classList.add('on');nudge()}
+    ready=true;draw();t.classList.add('on')}
   function draw(){}
   function loop(){raf=0;if(!ready)return;if(!drag&&Math.abs(vy)>.0004){yaw+=vy;vy*=.94;draw();raf=requestAnimationFrame(loop)}}
-  function nudge(){if(still||used||!seen||!ready)return;seen=false;var t0=performance.now(),y0=yaw;(function s(n){if(used)return;var p=cl((n-t0)/2400,0,1);yaw=y0+Math.sin(p*Math.PI*2)*.18*(1-p*.3);draw();if(p<1)requestAnimationFrame(s)})(t0)}
   t.addEventListener('pointerdown',function(e){if(!ready||e.button)return;drag=[e.clientX,e.clientY,yaw,pit];vy=0;used=true;try{t.setPointerCapture(e.pointerId)}catch(x){}});
   t.addEventListener('pointermove',function(e){if(!drag)return;var k=1.32/t.clientWidth,dx=(e.clientX-drag[0])*k,dy=(e.clientY-drag[1])*k,py=yaw;yaw=drag[2]-dx;pit=cl(drag[3]+(e.pointerType==='mouse'?dy:dy*.6),-.42,.36);vy=(yaw-py)*.8;if(Math.abs(dx)>.12)t.classList.add('used');draw()});
   function up(){if(drag){drag=null;if(!raf)raf=requestAnimationFrame(loop)}}t.addEventListener('pointerup',up);t.addEventListener('pointercancel',up);W.addEventListener('resize',function(){if(ready)draw()});
   function load(){if(live)return;live=true;var im=new Image();im.onload=function(){try{start(im)}catch(e){}};im.src=t.getAttribute('data-src')}
-  if('IntersectionObserver' in W)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){load();if(e.intersectionRatio>.7){seen=true;nudge()}}})},{rootMargin:'900px 0px',threshold:[0,.75]}).observe(t);else load();
-  W.__tour={get:function(){return [yaw,pit,ready]}}})();
+  if('IntersectionObserver' in W)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){load();if(e.intersectionRatio>.7)seen=true}})},{rootMargin:'900px 0px',threshold:[0,.75]}).observe(t);else load();
+  var y00=null;W.__tour={get:function(){return [yaw,pit,ready]},sway:function(v){if(used||!ready)return;if(y00===null)y00=yaw;yaw=y00-v;draw()}}})();
 
 /* المخفي يبقى مخفيًا */
 var tst=$('.toast');function toast(t){if(!tst)return;tst.textContent=t;tst.classList.remove('sh');void tst.offsetWidth;tst.classList.add('sh')}W.__toast=toast;

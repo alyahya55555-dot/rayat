@@ -95,8 +95,8 @@ window.Map3D=function(root,o){
     if(intro>=0&&intro<1){intro=Math.min(1,intro+dt/2.7);var e=ease(intro);RP.riyadh=e;FG.dab(FG.l,pt(R.r.riyadh,e),.15,1);if(intro>=1){reveal('hail',true);nextA=n+(o.wait||5200)}}
     grow=grow.filter(function(g){var q=Math.min(1,(n-g.t)/1700),e=1-Math.pow(1-q,3);FG.dab(FG.l,g.p,g.r*(.25+.75*e),1);return q<1});
     for(var k in RP)if(k!=='riyadh'&&RP[k]<1){RP[k]=Math.min(1,RP[k]+dt/1.5);FG.dab(FG.l,pt(R.r[k],RP[k]),.10,.86)}
-    PK.forEach(function(k){var t=RV[k]?1:0;PV[k]=(PV[k]||0)+(t-(PV[k]||0))*Math.min(1,dt*2.6);if(!RV[k]&&intro>=1&&((mode==='auto'&&FG.at(R.p[k])>.60)||HIT[k]>=3))reveal(k)});
-    if(mode==='auto'&&intro>=1&&!drag&&n>nextA&&n-lastT>(o.wait||5200)){var nx=PK.filter(function(k){return !RV[k]})[0];if(nx){reveal(nx,true);nextA=n+1500}}
+    PK.forEach(function(k){var t=RV[k]?1:0;PV[k]=(PV[k]||0)+(t-(PV[k]||0))*Math.min(1,dt*2.6);if(!RV[k]&&intro>=1&&((mode==='auto'&&!held&&FG.at(R.p[k])>.60)||HIT[k]>=3))reveal(k)});
+    if(mode==='auto'&&!held&&intro>=1&&!drag&&n>nextA&&n-lastT>(o.wait||5200)){var nx=PK.filter(function(k){return !RV[k]})[0];if(nx){reveal(nx,true);nextA=n+1500}}
     FG.step(dt)}
   function run(){if(FG&&play)req()}
   var fr=0;function loop(n){raf=0;if(FG&&play&&!o.still){if(!anim&&!drag&&n-fr<30){req();return}fr=n;life(n);if(!anim&&Math.abs(vs)<=.0003){paint();req();return}}if(anim)anim(n);else if(!drag&&Math.abs(vs)>.0003){spin+=vs;vs*=.93}paint();if(anim||(FG&&play)||(!drag&&Math.abs(vs)>.0003))req()}
@@ -105,7 +105,9 @@ window.Map3D=function(root,o){
   function left(){return PK.some(function(k){return !RV[k]})}
   function wipe(e){var n=performance.now(),p=ground(e.clientX,e.clientY);lastT=n;if(!p)return;var r=Math.max(.10,.155*cur.d),a=drag.g||p,d=Math.hypot((p[0]-a[0])*2*ASP,(p[1]-a[1])*2),m=Math.max(1,Math.ceil(d/(r*.3)));for(var i=1;i<=m;i++)FG.dab(FG.f,[a[0]+(p[0]-a[0])*i/m,a[1]+(p[1]-a[1])*i/m],r,.55,true);drag.g=p;PK.forEach(function(k){var q=R.p[k];if(!RV[k]&&Math.hypot((q[0]-p[0])*2*ASP,(q[1]-p[1])*2)<(k==='nafud'?.26:Math.max(.10,r*.62)))HIT[k]=(HIT[k]||0)+1});root.classList.add('wiped');run()}
   root.addEventListener('pointermove',function(e){if(!drag)return;if(drag.w){wipe(e);return}var ps=spin,dx=e.clientX-drag[0];spin=drag[2]-dx/cw*2.1;if(e.pointerType==='mouse')cur.pit=Math.max(.42,Math.min(1.25,drag[3]+(e.clientY-drag[1])/ch*1.3));vs=(spin-ps)*.7;if(Math.abs(dx)>24)root.classList.add('used');req()});
-  function up(){if(drag){if(drag.w)lastT=performance.now();drag=null;req()}}root.addEventListener('pointerup',up);root.addEventListener('pointercancel',up);
+  /* ضغطة على نقطة الضوء */
+  function near(x,y){var r=root.getBoundingClientRect(),b=null,d0=36*cw/430;PK.forEach(function(k){if(k==='nafud')return;var g=pr(wp(R.p[k])),d=Math.hypot(g[0]-(x-r.left),g[1]-(y-r.top));if(g[2]>.06&&d<d0){d0=d;b=k}});return b}
+  function up(e){if(drag){var tap=e&&e.type==='pointerup'&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<9?near(e.clientX,e.clientY):null;if(drag.w)lastT=performance.now();drag=null;req();if(tap)root.dispatchEvent(new CustomEvent('lighttap',{detail:tap}))}}root.addEventListener('pointerup',up);root.addEventListener('pointercancel',up);
   var im=new Image();im.onload=function(){var s=im,mx=gl.getParameter(gl.MAX_TEXTURE_SIZE);if(im.naturalWidth>mx){s=D.createElement('canvas');s.width=mx;s.height=Math.round(im.naturalHeight*mx/im.naturalWidth);s.getContext('2d').drawImage(im,0,0,s.width,s.height)}
     TX=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,TX);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,s);
     var an=gl.getExtension('EXT_texture_filter_anisotropic'),pot=!(s.width&(s.width-1))&&!((s.height||1)&((s.height||1)-1));if(pot){gl.generateMipmap(gl.TEXTURE_2D)}
@@ -113,5 +115,6 @@ window.Map3D=function(root,o){
     ready=true;size();paint();root.classList.add('on');if(o.ready)o.ready();if(vis&&!o.still)go('all',2600)};im.src=o.tex;
   addEventListener('resize',function(){size();if(ready)paint()});if(D.fonts&&D.fonts.ready)D.fonts.ready.then(function(){meas();if(ready)paint()});
   if(FG&&(o.still||o.still2)){intro=1;RP.riyadh=1;PK.forEach(function(k){if(o.only&&o.only.indexOf(k)<0)return;RV[k]=1;PV[k]=1;if(R.r[k])RP[k]=1;FG.dab(FG.l,R.p[k],k==='nafud'?.52:.36,1)});for(var rk in R.r)if(!o.only||rk==='riyadh')for(var ri=0;ri<=60;ri++)FG.dab(FG.l,pt(R.r[rk],ri/60),rk==='riyadh'?.15:.10,.95);FG.step(1);FG.step(1)}
-  return {reveal:reveal,left:left,play:function(on){play=!!on;if(on){lastN=0;run()}},seen:function(){return PK.filter(function(k){return RV[k]})},go:go,paint:function(){size();paint()},show:function(){if(vis)return;vis=true;if(ready&&!o.still)go('all',2600)},key:function(){return key},cam:function(c){Object.assign(cur,c);spin=0;draw1=1;size();paint()},pins:pins,state:function(){return [cur,spin,key,ready]}}}
+  var gg=null,held=false;
+  return {hold:function(v){held=!!v;lastT=performance.now();nextA=lastT+(v?0:(o.wait||5200))},ghost:function(x,y){if(!FG||drag||held)return;var r=root.getBoundingClientRect(),p=ground(r.left+x*cw,r.top+y*ch);lastT=performance.now();if(!p)return;FG.dab(FG.f,p,Math.max(.10,.15*cur.d),.5,true);gg=p;run()},reveal:reveal,left:left,play:function(on){play=!!on;if(on){lastN=0;run()}},seen:function(){return PK.filter(function(k){return RV[k]})},go:go,paint:function(){size();paint()},show:function(){if(vis)return;vis=true;if(ready&&!o.still)go('all',2600)},key:function(){return key},cam:function(c){Object.assign(cur,c);spin=0;draw1=1;size();paint()},pins:pins,state:function(){return [cur,spin,key,ready]}}}
 })();

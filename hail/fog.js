@@ -26,5 +26,5 @@ window.Fog=function(cv,o){o=o||{};var gl=null,at={alpha:true,premultipliedAlpha:
   box.addEventListener('pointermove',function(e){if(!drag&&e.pointerType!=='mouse')return;if(e.pointerType==='mouse'&&!(e.buttons&1)){return}if(!drag)return;stroke(pt(e),o.r||.15,.72)});
   ['pointerup','pointercancel','pointerleave'].forEach(function(n){box.addEventListener(n,function(){drag=null})});
   addEventListener('resize',function(){size();draw()});size();draw();
-  return {play:function(on){on=!!on;if(on===play)return;play=on;if(on){lastN=0;size();raf=requestAnimationFrame(step)}},reset:function(c){for(var i=0;i<f.length;i++){f[i]=c?1:0;b[i]=f[i]*255}done=!!c;open=c?1:0;touched=false;gt=0;drag=null;t+=13;draw()},finish:function(){if(!done){touched=true;done=true;if(o.clear)o.clear()}},state:function(){return [clear,done,open]},tone:function(k){cover=k}}}
+  return {play:function(on){on=!!on;if(on===play)return;play=on;if(on){lastN=0;size();raf=requestAnimationFrame(step)}},reset:function(c){for(var i=0;i<f.length;i++){f[i]=c?1:0;b[i]=f[i]*255}done=!!c;open=c?1:0;touched=false;gt=0;drag=null;t+=13;draw()},rub:function(x,y){if(!done&&!touched)dab(x,y,.135,.34)},finish:function(){if(!done){touched=true;done=true;if(o.clear)o.clear()}},state:function(){return [clear,done,open]},tone:function(k){cover=k}}}
 })();

@@ -221,6 +221,7 @@ html:not(.pdf) .pdf-only{display:none!important}html.pdf .web-only{display:none!
 /* الذبيحة: ضيف السفرة من الضباب، ثم النار، ثم السفرة */
 .sheet.dhab{overflow:visible;overflow:clip;min-height:0;display:block;height:calc(var(--sh)*3.5)}
 @supports not (overflow:clip){.sheet.dhab{overflow:visible}}
+.dst::before{content:'';position:absolute;z-index:-7;inset:0;background:radial-gradient(calc(214*var(--u)) calc(214*var(--u)) at 50% 37.5%,rgba(244,205,136,.62),rgba(224,142,70,.40) 30%,rgba(120,58,60,.26) 62%,rgba(8,14,32,0));transition:opacity .5s}.dhab.met .dst::before{opacity:0}
 .dst{--dd:min(calc(408*var(--u)),calc(var(--sh)*.52));--cy:34.5%;position:sticky;top:0;height:var(--sh);overflow:hidden;isolation:isolate;background:var(--n)}
 .nar{position:absolute;z-index:-6;top:0;left:0;right:0;height:78%;overflow:hidden;transform-origin:39% 74%;will-change:transform}
 .nar img{width:100%;height:100%;object-fit:cover;object-position:0 50%}

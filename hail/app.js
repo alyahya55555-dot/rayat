@@ -10,30 +10,21 @@ function top(e){return e.getBoundingClientRect().top+(W.pageYOffset||H.scrollTop
 var jobs=[],tick=0;function run(){tick=0;jobs.forEach(function(j){j()})}function ask(){if(!tick)tick=requestAnimationFrame(run)}
 W.addEventListener('scroll',ask,{passive:true});W.addEventListener('resize',ask);
 
-/* ── البوابة: يتسع القوس مع التمرير حتى يُعبر منه ── */
-(function(){var g=$('.gate');if(!g)return;var bg=$('.g-bg',g),fg=$('.g-fg',g),tx=$('.g-tx',g),sk=$('.g-sky',g),lt=$('.letter',g),last=-1;
-  function paint(){var r=g.getBoundingClientRect(),h=$('.stage',g).clientHeight,p=cl(-r.top/(h*.86),0,1);if(r.bottom<-50&&last===1)return;if(Math.abs(p-last)<.0004)return;last=p;
-    var s=1/(1-p*.735),b=1/(1-p*.27),y=-.235*h*sm(0,1,p);fg.style.transform='scale('+s.toFixed(4)+')';fg.style.opacity=(1-sm(.80,1,p)).toFixed(3);fg.style.visibility=p>=1?'hidden':'';
-    bg.style.transform='translateY('+y.toFixed(1)+'px) scale('+b.toFixed(4)+')';sk.style.opacity=sm(.35,1,p).toFixed(3);
-    tx.style.opacity=(1-sm(.02,.30,p)).toFixed(3);tx.style.transform='scale('+(1+p*.9).toFixed(4)+')';tx.style.visibility=p>.34?'hidden':''}
-  jobs.push(paint);paint();
-  function enter(){var t=top(lt)+parseFloat(getComputedStyle(lt).paddingTop)-vh()*.37,a=W.pageYOffset,t0=0,own=false;if(still){W.scrollTo(0,t);return}
-    ['touchstart','wheel','pointerdown','keydown'].forEach(function(n){W.addEventListener(n,function(){own=true},{once:true,passive:true})});
-    requestAnimationFrame(function f(n){if(!t0)t0=n;if(own)return;var p=Math.min(1,(n-t0)/3200),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;W.scrollTo(0,a+(t-a)*e);if(p<1)requestAnimationFrame(f)})}
-  var eb=$('.enter',g);if(eb)eb.addEventListener('click',function(e){e.preventDefault();enter()})})();
-
 /* الانتقال داخل الملف */
-function goTo(id,fast){var t=D.getElementById(id);if(!t)return;var y=id==='taqdim'?top(t)+parseFloat(getComputedStyle(t).paddingTop)-vh()*.37:top(t),far=fast||still||Math.abs(y-W.pageYOffset)>vh()*1.5;
+function goTo(id,fast){var t=D.getElementById(id),G=W.__gate;if(!t)return;if(G&&(id==='gate'||id==='taqdim'||id==='kalima')){W.scrollTo(0,0);G.set(id==='gate'?0:1);return}var y=top(t),far=fast||still||Math.abs(y-W.pageYOffset)>vh()*1.5;
   if(far){W.scrollTo(0,y);if(!still){t.classList.remove('in');void t.offsetWidth;t.classList.add('in')}}else W.scrollTo({top:y,behavior:'smooth'})}
 D.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.defaultPrevented)return;var id=a.getAttribute('href').slice(1);if(!id||!D.getElementById(id))return;e.preventDefault();
   var k=a.getAttribute('data-go');goTo(id);if(k&&W.__map)setTimeout(function(){W.__map.pick(k)},420);try{history.replaceState(null,'','#'+id)}catch(x){}});
 (function(){var id=location.hash.slice(1);if(!id||!D.getElementById(id))return;var own=false;['touchstart','wheel','keydown','pointerdown'].forEach(function(n){W.addEventListener(n,function(){own=true},{once:true,passive:true})});function fix(){if(!own)goTo(id,true)}fix();if(D.fonts&&D.fonts.ready)D.fonts.ready.then(fix);W.addEventListener('load',fix)})();
 
 /* الشريط: اسم الصفحة ورقمها */
-var dock=$('.dock'),pages=$$('[data-n]'),nb=dock&&$('.now b',dock),ns=dock&&$('.now span',dock),hide={gate:1,consent:1,bitaqa:1},nowId='';
-function where(){if(!dock)return;var m=vh()*.46,best=pages[0];pages.forEach(function(s){if(s.getBoundingClientRect().top<=m)best=s});
-  if(best.id==='taqdim'&&best.getBoundingClientRect().top+parseFloat(getComputedStyle(best).paddingTop)>vh()*.9)best=pages[0];
-  if(best.id!==nowId){nowId=best.id;nb.textContent=best.getAttribute('data-n');ns.textContent=ar(pages.indexOf(best)+1)+' من '+ar(pages.length);dock.classList.toggle('off',!!hide[best.id])}}
+var dock=$('.dock'),pages=$$('[data-n]'),nb=dock&&$('.now b',dock),ns=dock&&$('.now span',dock),hide={gate:1,kalima:1,consent:1,bitaqa:1},nowId='',off0=null,seen0=false;
+/* من دخل الملف من قبل يجد الشريط معه من الغلاف */
+try{seen0=!!localStorage.getItem('hail48-m'+($('#fg0')?'b':'a'))}catch(e){}if(seen0)H.classList.add('seen');
+function where(){if(!dock)return;var m=vh()*.46,best=pages[0],G=W.__gate,off;pages.forEach(function(s){if(s.getBoundingClientRect().top<=m)best=s});
+  if(best.id==='taqdim'&&best.getBoundingClientRect().top>vh()*.72)best=pages[0];
+  if(best.id!==nowId){nowId=best.id;nb.textContent=best.getAttribute('data-n');ns.textContent=ar(pages.indexOf(best)+1)+' من '+ar(pages.length)}
+  off=!!hide[best.id];if(best.id==='gate'||best.id==='kalima')off=!(seen0&&G&&G.k()===0&&G.state()[3]&&(W.pageYOffset||0)<vh()*.4);if(off!==off0){off0=off;dock.classList.toggle('off',off)}}
 jobs.push(where);
 
 /* حركة الصور الخفيفة، وظهور النص */

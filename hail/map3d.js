@@ -27,7 +27,7 @@ window.Map3D=function(root,o){
     var m0=new Float32Array(W*H),b0=box(z,20);for(i=0;i<W*H;i++)m0[i]=Math.min(z[i],b0[i]);b0=box(box(m0,14),10);
     var v=new Float32Array(GW*GH*3),q=new Uint16Array((GW-1)*(GH-1)*6),k=0;for(y=0;y<GH;y++)for(x=0;x<GW;x++){v[k++]=x/(GW-1);v[k++]=y/(GH-1);v[k++]=b0[Math.round(y/(GH-1)*(H-1))*W+Math.round(x/(GW-1)*(W-1))]}
     k=0;for(y=0;y<GH-1;y++)for(x=0;x<GW-1;x++){i=y*GW+x;q[k++]=i;q[k++]=i+GW;q[k++]=i+1;q[k++]=i+1;q[k++]=i+GW;q[k++]=i+GW+1}
-    G.vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,G.vb);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);G.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,q,gl.STATIC_DRAW);G.n=q.length;
+    G.vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,G.vb);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);G.ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G.ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,q,gl.STATIC_DRAW);G.n=q.length;gl.bindBuffer(gl.ARRAY_BUFFER,VB);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,IB);
     /* نسيج السحاب: يتكرر بلا فاصل */
     var N=256,nz=new Uint8Array(N*N),L=[[4,.50],[8,.26],[16,.14],[32,.10]],R0=[],sd=11;function rnd(){sd=(sd*16807)%2147483647;return sd/2147483647}L.forEach(function(o){var g=[];for(var i=0;i<o[0]*o[0];i++)g.push(rnd());R0.push(g)});
     for(y=0;y<N;y++)for(x=0;x<N;x++){var s=0;for(k=0;k<L.length;k++){var c=L[k][0],X=x/N*c,Y=y/N*c,a=X|0,d=Y|0,e=X-a,g=Y-d,h=R0[k];e=e*e*(3-2*e);g=g*g*(3-2*g);var a1=(a+1)%c,d1=(d+1)%c;s+=L[k][1]*((h[d*c+a]*(1-e)+h[d*c+a1]*e)*(1-g)+(h[d1*c+a]*(1-e)+h[d1*c+a1]*e)*g)}nz[y*N+x]=Math.max(0,Math.min(255,(s-.5)*330+128))}
